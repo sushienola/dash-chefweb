@@ -29,7 +29,7 @@ const PAGINAS = [
   { id: 'fechamento', sec: 'Custos', nome: 'Resumo mensal', ico: '✓', C: Fechamento, semPeriodo: true, t: 'Resumo <em>mensal</em>', sub: '<em>dados TOTVS</em>' },
   { id: 'contas', sec: 'Custos', nome: 'Contas a pagar', ico: '$', C: ContasPagar, t: 'Contas a <em>pagar</em>', sub: 'Vencimentos, pagos e em aberto' },
   { id: 'estoque', sec: 'Custos', nome: 'Contagem', ico: '▦', C: Estoque, semPeriodo: true, t: 'Contagem', sub: 'Contagens de estoque' },
-  { id: 'produtos', sec: 'Cadastros', nome: 'Produtos e fichas', ico: '☰', C: Produtos, semPeriodo: true, t: 'Produtos e <em>fichas</em>', sub: 'Cardápio, cozinha e custo de cada prato' },
+  { id: 'produtos', oculta: true, sec: 'Cadastros', nome: 'Produtos e fichas', ico: '☰', C: Produtos, semPeriodo: true, t: 'Produtos e <em>fichas</em>', sub: 'Cardápio, cozinha e custo de cada prato' },
   { id: 'importar', sec: 'Cadastros', nome: 'Importar arquivos', ico: '⇪', C: Importar, semPeriodo: true, t: 'Importar <em>arquivos</em>', sub: 'Relatórios da TOTVS e planilhas de contagem' },
 ]
 
@@ -38,7 +38,13 @@ export default function App() {
 }
 
 function Painel() {
-  const [pag, setPag] = useState(() => localStorage.getItem('pag') || 'visao')
+  // páginas ocultas (ex.: Produtos e fichas) não aparecem no menu; abrem só pelo endereço com #produtos
+  const [pag, setPag] = useState(() => {
+    const h = (window.location.hash || '').slice(1)
+    if (h && PAGINAS.some((p) => p.id === h)) return h
+    const salvo = localStorage.getItem('pag')
+    return PAGINAS.some((p) => p.id === salvo && !p.oculta) ? salvo : 'visao'
+  })
   const [lojas, setLojas] = useState([])
   const [loja, setLoja] = useState(() => Number(localStorage.getItem('loja')) || 1)
   const [ultimo, setUltimo] = useState(undefined)
@@ -78,7 +84,7 @@ function Painel() {
           {['Principal', 'Custos', 'Cadastros'].map((sec) => (
             <div key={sec} style={{ display: 'contents' }}>
               <div className="nav-sec">{sec}</div>
-              {PAGINAS.filter((p) => p.sec === sec && (p.id !== 'contas' || temContas)).map((p) => (
+              {PAGINAS.filter((p) => p.sec === sec && !p.oculta && (p.id !== 'contas' || temContas)).map((p) => (
                 <button key={p.id} className={pag === p.id ? 'on' : ''} onClick={() => { setPag(p.id); setMenuAberto(false) }}>
                   <span className="ico">{p.ico}</span>{p.nome}
                 </button>
