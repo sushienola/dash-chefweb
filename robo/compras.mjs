@@ -49,10 +49,16 @@ async function login(pg) {
   await pg.locator('input[type="password"]:visible').first().fill(process.env.TOTVS_SENHA)
   await foto(pg, 'login-preenchido')
   const botao = pg.locator('button[type="submit"]:visible, input[type="submit"]:visible, button:has-text("Entrar"):visible, button:has-text("Acessar"):visible').first()
-  await Promise.all([pg.waitForLoadState('networkidle').catch(() => {}), botao.click()])
-  await pg.waitForTimeout(4000)
+  await botao.click()
+  // espera sair da tela de login (até 60s)
+  await pg.waitForURL((u) => !/\/Login/i.test(u.pathname), { timeout: 60000 }).catch(() => {})
+  await pg.waitForLoadState('networkidle').catch(() => {})
   await foto(pg, 'depois-login')
-  if (await pg.locator('input[type="password"]:visible').count()) throw new Error('Login não passou (a tela de senha continua aberta). Veja as fotos.')
+  if (/\/Login/i.test(new URL(pg.url()).pathname)) {
+    const msg = (await pg.locator('.alert, .validation-summary-errors, .field-validation-error, .text-danger, .toast, [role="alert"]').allInnerTexts().catch(() => [])).join(' | ').trim()
+    log('texto da tela depois do login:', (await pg.locator('body').innerText()).slice(0, 600).replace(/\s+/g, ' '))
+    throw new Error('Login não passou' + (msg ? ': ' + msg : ' (continua na tela de login)') + '. Veja as fotos.')
+  }
   log('login ok:', pg.url())
 }
 
