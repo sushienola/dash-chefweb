@@ -55,7 +55,7 @@ async function login(pg) {
   // tela "Escolha o ambiente": escolhe o ambiente (o primeiro, ou o que tiver o serial/nome) e clica "Acessar ambiente"
   if (await pg.getByText(/Selecione o ambiente|Escolha o ambiente/i).first().isVisible().catch(() => false)) {
     await foto(pg, 'escolha-ambiente')
-    const pref = new RegExp(process.env.TOTVS_AMBIENTE || '96736989|SUSHI|NOLA', 'i')
+    const pref = new RegExp(process.env.TOTVS_AMBIENTE || 'SUSHI LEBLON|SUSHI|NOLA', 'i')
     const sel = pg.locator('select:visible').first()
     if (await sel.count()) {
       const ops = await sel.locator('option').evaluateAll((os) => os.map((o) => ({ v: o.value, t: o.textContent.trim() })))
