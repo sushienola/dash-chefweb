@@ -22,7 +22,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node robo/compras.mjs
         env:
-          TOTVS_USUARIO: ${{ secrets.TOTVS_USUARIO }}
+          TOTVS_USUARIO: ${{ secrets.TOTVS_USUARIO || secrets.TOTVS_NAME }}
           TOTVS_SENHA: ${{ secrets.TOTVS_SENHA }}
           TOTVS_SERIAL: ${{ secrets.TOTVS_SERIAL }}
           DIAS: ${{ github.event.inputs.dias || '10' }}
