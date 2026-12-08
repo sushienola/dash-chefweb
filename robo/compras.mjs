@@ -92,58 +92,63 @@ async function abrirRelatorio(ctx, pg) {
   if (outra) gdi = outra
   await gdi.waitForURL(/chefreports/, { timeout: 90000 }).catch(() => {})
   await gdi.waitForLoadState('networkidle').catch(() => {})
-  await gdi.locator('text=Data Inicial').first().waitFor({ timeout: 90000 })
+  log('páginas abertas:', ctx.pages().map((p) => p.url().split('?')[0]).join(' , '))
+  // se o relatório abriu em outra aba, usa a aba do chefreports
+  const rel = ctx.pages().find((p) => /chefreports/.test(p.url()))
+  if (rel) gdi = rel
+  await filtros(gdi)
   await foto(gdi, 'relatorio-aberto')
   return gdi
 }
 
-async function campoData(gdi, rotulo) {
-  // input logo abaixo do rótulo
-  const bloco = gdi.locator(`xpath=//*[normalize-space(text())="${rotulo}"]/following::input[1]`).first()
-  return bloco
+// os filtros ficam num iframe (/DataView/GridView/FiltersEditor) dentro de uma janela modal
+async function filtros(gdi, abrir = false) {
+  const achar = () => gdi.frames().find((f) => /FiltersEditor/i.test(f.url()))
+  const visivel = () => gdi.locator('iframe[src*="FiltersEditor"]').first().isVisible().catch(() => false)
+  if (abrir && !(await visivel())) {
+    await gdi.locator('button:has-text("Atualizar")').first().click()
+  }
+  let fr
+  for (let t = 0; t < 60; t++) { fr = achar(); if (fr && await visivel()) break; await gdi.waitForTimeout(1000) }
+  if (!fr) throw new Error('janela de filtros (FiltersEditor) não apareceu; páginas: ' + gdi.frames().map((f) => f.url().split('?')[0]).join(' , '))
+  await fr.locator('[name="pDataInicial"]').waitFor({ state: 'attached', timeout: 60000 })
+  return fr
 }
 
 async function baixarLoja(gdi, loja, ini, fim) {
-  // filtros: se o painel não estiver aberto, abre pelo "Atualizar"
-  if (!(await gdi.locator('text=Data Inicial').first().isVisible().catch(() => false))) {
-    await gdi.locator('button:has-text("Atualizar")').first().click()
-    await gdi.locator('text=Data Inicial').first().waitFor({ timeout: 30000 })
-  }
-  for (const [rot, val] of [['Data Inicial', ddmmaaaa(ini)], ['Data Final', ddmmaaaa(fim)]]) {
-    const c = await campoData(gdi, rot)
-    await c.click({ clickCount: 3 }); await c.fill(''); await c.type(val, { delay: 40 }); await c.press('Tab').catch(() => {})
-  }
-  // lojas: abre o menu, desmarca tudo e marca só a loja
-  await gdi.locator(`xpath=//*[normalize-space(text())="Lojas"]/following::button[1]`).first().click()
-  await gdi.waitForTimeout(500)
-  const itens = gdi.locator('.dropdown-menu:visible li, .multiselect-container:visible li')
-  const n = await itens.count()
-  for (let i = 0; i < n; i++) {
-    const li = itens.nth(i)
-    const t = (await li.innerText()).trim().toUpperCase()
-    const cb = li.locator('input[type="checkbox"]')
-    if (!(await cb.count())) continue
-    const quer = t === loja.nome
-    if ((await cb.isChecked()) !== quer) await li.click()
-  }
-  // confere: só a loja marcada
-  for (let i = 0; i < n; i++) {
-    const li = itens.nth(i), cb = li.locator('input[type="checkbox"]')
-    if (await cb.count() && (await li.innerText()).trim().toUpperCase() !== loja.nome && await cb.isChecked()) await li.click()
-  }
-  // fecha o menu de lojas clicando no título do filtro (Esc fecharia a janela de filtros inteira)
-  await gdi.locator('text=Data Inicial').first().click().catch(() => {})
-  await gdi.waitForTimeout(300)
+  let fr = await filtros(gdi, true)
+  // datas e loja direto nos campos do formulário (datepicker + bootstrap-multiselect com jQuery)
+  const ok = await fr.evaluate(({ di, df, lojaId }) => {
+    const $ = window.jQuery
+    const set = (nome, v) => {
+      const el = document.querySelector(`[name="${nome}"]`)
+      el.value = v
+      try { $(el).datepicker && $(el).datepicker('setDate', v) } catch (e) { /* ignora */ }
+      el.value = v
+      el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }))
+      return el.value
+    }
+    const a = set('pDataInicial', di), b = set('pDataFinal', df)
+    const sel = document.querySelector('select[name="pLojas"]')
+    try { $(sel).multiselect('deselectAll', false); $(sel).multiselect('select', [String(lojaId)]); $(sel).multiselect('refresh') } catch (e) {
+      ;[...sel.options].forEach((o) => { o.selected = o.value === String(lojaId) })
+    }
+    sel.dispatchEvent(new Event('change', { bubbles: true }))
+    return { a, b, lojas: [...sel.options].filter((o) => o.selected).map((o) => o.value), botao: (document.querySelector('.multiselect.dropdown-toggle') || {}).textContent }
+  }, { di: ddmmaaaa(ini), df: ddmmaaaa(fim), lojaId: loja.id })
+  log(loja.nome, 'filtro:', JSON.stringify(ok))
+  if (ok.lojas.length !== 1 || ok.lojas[0] !== String(loja.id)) throw new Error('não consegui marcar só a loja ' + loja.nome + ': ' + JSON.stringify(ok.lojas))
   await foto(gdi, `filtro-${loja.nome}`)
-  await gdi.locator('button:has-text("Filtrar"), a:has-text("Filtrar")').first().click()
+  await fr.locator('#toolBarFilterItem').click()
   await gdi.waitForLoadState('networkidle').catch(() => {})
-  await gdi.waitForTimeout(5000)
+  await gdi.waitForTimeout(6000)
   await foto(gdi, `grade-${loja.nome}`)
-  // Imprimir ▸ Salvar em Excel
+  // Imprimir ▸ Salvar em Excel (na página, fora do iframe)
   const imprimir = gdi.locator('button:has-text("Imprimir")').first()
   await imprimir.locator('xpath=following-sibling::button[1]').click()
+  await gdi.waitForTimeout(500)
   const [down] = await Promise.all([
-    gdi.waitForEvent('download', { timeout: 120000 }),
+    gdi.context().waitForEvent('download', { timeout: 180000 }),
     gdi.locator('text=Salvar em Excel').first().click(),
   ])
   const arq = `${PASTA}/R016-${loja.nome.replace(' ', '_')}-${isoDe(ini)}_${isoDe(fim)}.xlsx`
