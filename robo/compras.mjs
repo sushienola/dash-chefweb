@@ -50,6 +50,41 @@ async function login(pg) {
   await foto(pg, 'login-preenchido')
   const botao = pg.locator('button[type="submit"]:visible, input[type="submit"]:visible, button:has-text("Entrar"):visible, button:has-text("Acessar"):visible').first()
   await botao.click()
+  await pg.waitForLoadState('networkidle').catch(() => {})
+  await pg.waitForTimeout(2000)
+  // tela "Escolha o ambiente": escolhe o ambiente (o primeiro, ou o que tiver o serial/nome) e clica "Acessar ambiente"
+  if (await pg.getByText(/Selecione o ambiente|Escolha o ambiente/i).first().isVisible().catch(() => false)) {
+    await foto(pg, 'escolha-ambiente')
+    const pref = new RegExp(process.env.TOTVS_AMBIENTE || '96736989|SUSHI|NOLA', 'i')
+    const sel = pg.locator('select:visible').first()
+    if (await sel.count()) {
+      const ops = await sel.locator('option').evaluateAll((os) => os.map((o) => ({ v: o.value, t: o.textContent.trim() })))
+      log('ambientes:', JSON.stringify(ops))
+      const validas = ops.filter((o) => o.v && !/selecione/i.test(o.t))
+      const alvo = validas.find((o) => pref.test(o.t)) || validas[0]
+      if (alvo) await sel.selectOption(alvo.v)
+    } else {
+      // lista/combobox customizado
+      const combo = pg.locator('[role="combobox"]:visible, .select2-selection:visible, .dropdown-toggle:visible, input[placeholder*="mbiente"]:visible').first()
+      if (await combo.count()) { await combo.click(); await pg.waitForTimeout(800) }
+      const opcoes = pg.locator('[role="option"]:visible, .select2-results__option:visible, .dropdown-menu:visible li:visible, li[data-value]:visible')
+      const n = await opcoes.count()
+      const textos = []
+      for (let i = 0; i < n; i++) textos.push((await opcoes.nth(i).innerText()).trim())
+      log('ambientes:', JSON.stringify(textos))
+      let k = textos.findIndex((t) => pref.test(t) && !/selecione/i.test(t))
+      if (k < 0) k = textos.findIndex((t) => t && !/selecione/i.test(t))
+      if (k >= 0) await opcoes.nth(k).click()
+      else {
+        // pode ser uma lista de cartões/botões de ambiente: clica no primeiro que não é o "Acessar"
+        const cartao = pg.locator('.ambiente:visible, [class*="ambiente"]:visible, [class*="environment"]:visible').first()
+        if (await cartao.count()) await cartao.click()
+      }
+    }
+    await pg.waitForTimeout(800)
+    await foto(pg, 'ambiente-escolhido')
+    await pg.locator('button:has-text("Acessar"):visible, a:has-text("Acessar"):visible, input[value*="Acessar"]:visible').first().click()
+  }
   // espera sair da tela de login (até 60s)
   await pg.waitForURL((u) => !/\/Login/i.test(u.pathname), { timeout: 60000 }).catch(() => {})
   await pg.waitForLoadState('networkidle').catch(() => {})
