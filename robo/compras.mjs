@@ -182,14 +182,22 @@ async function main() {
     await login(pg)
     gdi = await abrirRelatorio(ctx, pg)
     const erros = []
+    // o relatório aceita no máximo 30 dias por consulta: divide em blocos
+    const blocos = []
+    for (let a = new Date(ini); a <= fim; ) {
+      const b = new Date(a); b.setDate(b.getDate() + 29)
+      blocos.push([new Date(a), b > fim ? new Date(fim) : b])
+      a = new Date(b); a.setDate(a.getDate() + 1)
+    }
     for (const loja of LOJAS) {
-      try {
-        const arq = await baixarLoja(gdi, loja, ini, fim)
-        const linhas = lerCompras(arq, loja.id)
-        if (!linhas.length) { log(loja.nome, ': nenhuma compra no período (nada gravado)'); continue }
-        if (linhas.some((l) => l.data < isoDe(ini) || l.data > isoDe(fim))) log('aviso: há linhas fora do período pedido')
-        await gravar(loja.id, ini, fim, linhas, arq)
-      } catch (e) { erros.push(loja.nome + ': ' + e.message); log('ERRO', loja.nome, e.message); await foto(gdi, 'erro-' + loja.nome) }
+      for (const [bi, bf] of blocos) {
+        try {
+          const arq = await baixarLoja(gdi, loja, bi, bf)
+          const linhas = lerCompras(arq, loja.id)
+          if (!linhas.length) { log(loja.nome, ddmmaaaa(bi), '-', ddmmaaaa(bf), ': nenhuma compra (nada gravado)'); continue }
+          await gravar(loja.id, bi, bf, linhas.filter((l) => l.data >= isoDe(bi) && l.data <= isoDe(bf)), arq)
+        } catch (e) { erros.push(`${loja.nome} ${ddmmaaaa(bi)}: ${e.message}`); log('ERRO', loja.nome, e.message); await foto(gdi, 'erro-' + loja.nome) }
+      }
     }
     if (erros.length) throw new Error(erros.join(' | '))
   } catch (e) {
