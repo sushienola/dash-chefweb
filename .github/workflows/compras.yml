@@ -1,8 +1,7 @@
 name: Robô de compras (R016)
 
 on:
-  schedule:
-    - cron: '17 9 * * *'   # todo dia ~6h17 de Brasília
+  # agendamento desligado: as compras agora entram pela tarefa agendada no Chrome (public/coletar_compras.js)
   workflow_dispatch:
     inputs:
       dias:
