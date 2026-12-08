@@ -85,7 +85,7 @@ async function login(pg) {
 
 async function abrirRelatorio(ctx, pg) {
   // o ChefWeb abre a GDI (chefreports) às vezes na mesma aba, às vezes em outra
-  const nova = ctx.waitForEvent('page', { timeout: 20000 }).catch(() => null)
+  const nova = ctx.waitForEvent('page', { timeout: 60000 }).catch(() => null)
   await pg.goto(RELATORIO, { waitUntil: 'networkidle', timeout: 90000 })
   let gdi = pg
   const outra = await nova
@@ -131,7 +131,9 @@ async function baixarLoja(gdi, loja, ini, fim) {
     const li = itens.nth(i), cb = li.locator('input[type="checkbox"]')
     if (await cb.count() && (await li.innerText()).trim().toUpperCase() !== loja.nome && await cb.isChecked()) await li.click()
   }
-  await gdi.keyboard.press('Escape').catch(() => {})
+  // fecha o menu de lojas clicando no título do filtro (Esc fecharia a janela de filtros inteira)
+  await gdi.locator('text=Data Inicial').first().click().catch(() => {})
+  await gdi.waitForTimeout(300)
   await foto(gdi, `filtro-${loja.nome}`)
   await gdi.locator('button:has-text("Filtrar"), a:has-text("Filtrar")').first().click()
   await gdi.waitForLoadState('networkidle').catch(() => {})
