@@ -23,13 +23,10 @@ async function coletarCompras(LOJA, INI, FIM) {
 
   // 1) abre a janela de filtros se estiver fechada
   const iframeVisivel = () => { const f = document.querySelector('iframe[src*="FiltersEditor"]'); return f && f.offsetWidth > 0 ? f : null }
-  if (!iframeVisivel()) {
-    const at = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Atualizar')
-    if (at) at.click()
-  }
+  // a janela de filtros abre sozinha quando a página do relatório carrega (abrir a página de novo para cada loja)
   let fr = null
   for (let i = 0; i < 60 && !(fr = iframeVisivel()); i++) await dorme(500)
-  if (!fr) return 'ERRO: a janela de filtros não abriu'
+  if (!fr) return 'ERRO: a janela de filtros não abriu (recarregue a página do relatório e rode de novo)'
   let d = null
   for (let i = 0; i < 60; i++) { d = fr.contentDocument; if (d && d.querySelector('[name="pDataInicial"]') && fr.contentWindow.jQuery) break; await dorme(500) }
   const w = fr.contentWindow, $ = w.jQuery
