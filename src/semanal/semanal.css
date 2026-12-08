@@ -1,0 +1,18 @@
+/* visão separada: sem menu lateral, uma coluna centralizada */
+.sem-pg { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; display: flex; flex-direction: column; gap: 16px; }
+.sem-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+.sem-marca { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--laranja); font-weight: 700; }
+.sem-topo h1 { font-family: var(--serif); font-weight: 400; font-size: 44px; line-height: 1.05; margin: 6px 0 4px; color: var(--tinta); }
+.sem-topo h1 em { font-style: italic; }
+.sem-sub { margin: 0; color: var(--muted); font-size: 13px; }
+.sem-ctrl { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.sem-ctrl select { border-radius: 999px; padding: 8px 14px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; }
+.sem-barra { display: inline-block; width: 110px; height: 8px; border-radius: 4px; background: #f1ebe2; vertical-align: middle; }
+.sem-barra span { display: block; height: 8px; border-radius: 4px; background: #f3b48f; }
+.sem-class { margin-top: 6px; }
+.sem-class select { border-radius: 8px; padding: 3px 6px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; font-size: 12px; }
+@media (max-width: 860px) {
+  .sem-pg { padding: 18px 12px 40px; }
+  .sem-topo h1 { font-size: 34px; }
+  .sem-ctrl { width: 100%; }
+}
