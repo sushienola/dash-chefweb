@@ -52,47 +52,24 @@ async function login(pg) {
   await botao.click()
   await pg.waitForLoadState('networkidle').catch(() => {})
   await pg.waitForTimeout(2000)
-  // tela "Escolha o ambiente": escolhe o ambiente (o primeiro, ou o que tiver o serial/nome) e clica "Acessar ambiente"
-  if (await pg.getByText(/Selecione o ambiente|Escolha o ambiente/i).first().isVisible().catch(() => false)) {
-    await foto(pg, 'escolha-ambiente')
+  // tela "Escolha o ambiente": botão #seletorAmbiente abre o painel com a lista #listaAmbientes;
+  // clicar numa loja preenche os campos escondidos domainID/coDomainID; depois "Acessar ambiente" (#btnEntrar)
+  const passoAmb = pg.locator('section[data-passo="ambiente"]')
+  await passoAmb.waitFor({ state: 'visible', timeout: 30000 }).catch(() => {})
+  if (await passoAmb.isVisible().catch(() => false)) {
     const pref = new RegExp(process.env.TOTVS_AMBIENTE || 'SUSHI LEBLON|SUSHI|NOLA', 'i')
-    // a lista de ambientes é carregada depois que a tela abre: espera até ter opções (20s)
-    await pg.waitForFunction(() => [...document.querySelectorAll('select')].some((s) => s.options.length > 1), null, { timeout: 20000 }).catch(() => {})
-    await pg.waitForTimeout(1000)
-    log('html da escolha de ambiente:', (await pg.locator('form, main, body').first().innerHTML()).replace(/\s+/g, ' ').slice(0, 3000))
-    const sel = pg.locator('select').filter({ has: pg.locator('option') }).first()
-    if (await sel.count() && (await sel.locator('option').count()) > 0) {
-      const ops = await sel.locator('option').evaluateAll((os) => os.map((o) => ({ v: o.value, t: o.textContent.trim() })))
-      log('ambientes:', JSON.stringify(ops))
-      const validas = ops.filter((o) => o.v && !/selecione/i.test(o.t))
-      const alvo = validas.find((o) => pref.test(o.t)) || validas[0]
-      if (alvo) {
-        await sel.selectOption(alvo.v, { force: true }).catch(async () => {
-          await sel.evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })) }, alvo.v)
-        })
-        log('ambiente escolhido:', alvo.t)
-      }
-    } else {
-      // lista/combobox customizado
-      const combo = pg.locator('[role="combobox"]:visible, .select2-selection:visible, .dropdown-toggle:visible, input[placeholder*="mbiente"]:visible').first()
-      if (await combo.count()) { await combo.click(); await pg.waitForTimeout(800) }
-      const opcoes = pg.locator('[role="option"]:visible, .select2-results__option:visible, .dropdown-menu:visible li:visible, li[data-value]:visible')
-      const n = await opcoes.count()
-      const textos = []
-      for (let i = 0; i < n; i++) textos.push((await opcoes.nth(i).innerText()).trim())
-      log('ambientes:', JSON.stringify(textos))
-      let k = textos.findIndex((t) => pref.test(t) && !/selecione/i.test(t))
-      if (k < 0) k = textos.findIndex((t) => t && !/selecione/i.test(t))
-      if (k >= 0) await opcoes.nth(k).click()
-      else {
-        // pode ser uma lista de cartões/botões de ambiente: clica no primeiro que não é o "Acessar"
-        const cartao = pg.locator('.ambiente:visible, [class*="ambiente"]:visible, [class*="environment"]:visible').first()
-        if (await cartao.count()) await cartao.click()
-      }
-    }
+    await pg.locator('#seletorAmbiente').click()
+    const itens = pg.locator('#listaAmbientes li')
+    await itens.first().waitFor({ state: 'visible', timeout: 30000 })
+    const textos = (await itens.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+    log('ambientes:', JSON.stringify(textos))
+    let k = textos.findIndex((t) => pref.test(t))
+    if (k < 0) k = 0
+    await itens.nth(k).click()
     await pg.waitForTimeout(800)
+    log('ambiente escolhido:', textos[k], '| domainID preenchido:', !!(await pg.locator('#domainID').inputValue().catch(() => '')))
     await foto(pg, 'ambiente-escolhido')
-    await pg.locator('button:has-text("Acessar"):visible, a:has-text("Acessar"):visible, input[value*="Acessar"]:visible').first().click()
+    await pg.locator('#btnEntrar').click()
   }
   // espera sair da tela de login (até 60s)
   await pg.waitForURL((u) => !/\/Login/i.test(u.pathname), { timeout: 60000 }).catch(() => {})
