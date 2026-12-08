@@ -56,13 +56,22 @@ async function login(pg) {
   if (await pg.getByText(/Selecione o ambiente|Escolha o ambiente/i).first().isVisible().catch(() => false)) {
     await foto(pg, 'escolha-ambiente')
     const pref = new RegExp(process.env.TOTVS_AMBIENTE || 'SUSHI LEBLON|SUSHI|NOLA', 'i')
-    const sel = pg.locator('select:visible').first()
-    if (await sel.count()) {
+    // a lista de ambientes é carregada depois que a tela abre: espera até ter opções (20s)
+    await pg.waitForFunction(() => [...document.querySelectorAll('select')].some((s) => s.options.length > 1), null, { timeout: 20000 }).catch(() => {})
+    await pg.waitForTimeout(1000)
+    log('html da escolha de ambiente:', (await pg.locator('form, main, body').first().innerHTML()).replace(/\s+/g, ' ').slice(0, 3000))
+    const sel = pg.locator('select').filter({ has: pg.locator('option') }).first()
+    if (await sel.count() && (await sel.locator('option').count()) > 0) {
       const ops = await sel.locator('option').evaluateAll((os) => os.map((o) => ({ v: o.value, t: o.textContent.trim() })))
       log('ambientes:', JSON.stringify(ops))
       const validas = ops.filter((o) => o.v && !/selecione/i.test(o.t))
       const alvo = validas.find((o) => pref.test(o.t)) || validas[0]
-      if (alvo) await sel.selectOption(alvo.v)
+      if (alvo) {
+        await sel.selectOption(alvo.v, { force: true }).catch(async () => {
+          await sel.evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })) }, alvo.v)
+        })
+        log('ambiente escolhido:', alvo.t)
+      }
     } else {
       // lista/combobox customizado
       const combo = pg.locator('[role="combobox"]:visible, .select2-selection:visible, .dropdown-toggle:visible, input[placeholder*="mbiente"]:visible').first()
