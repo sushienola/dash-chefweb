@@ -12,6 +12,13 @@ async function rpc(fn, body) {
   if (!r.ok) throw new Error('erro ' + r.status)
   return r.json()
 }
+// todos os dados vêm de um arquivo compactado publicado junto com o site
+let _base = null
+function base() {
+  if (!_base) _base = fetch('/auditoria/dados.bin?v=' + Date.now()).then((r) => { if (!r.ok) throw new Error('erro ' + r.status); return r.arrayBuffer() })
+    .then((b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()).then(JSON.parse)
+  return _base
+}
 async function gunzip(b64) {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   const s = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -33,9 +40,8 @@ const ABAS = [
 export default function Auditoria() {
   const [aba, setAba] = useState('resumo')
   const st = useDados(async () => {
-    const r = await rpc('auditoria_painel', {})
-    if (!r || !r.dados) throw new Error('os dados ainda não foram carregados no banco')
-    return gunzip(r.dados)
+    const b = await base()
+    return gunzip(b.__painel)
   }, [])
   const D = st.dados
 
@@ -378,9 +384,8 @@ const fmtCel = (v) => {
 function Listas() {
   const [t, setT] = useState('cancelamentos')
   const st = useDados(async () => {
-    const r = await rpc('auditoria_lista', { p_tabela: t })
-    if (r.erro) throw new Error(r.erro)
-    return r.linhas || []
+    const b = await base()
+    return (b[t] || []).map((x, i) => ({ id: i, ...x }))
   }, [t])
   const baixar = (linhas, cols) => {
     const esc = (v) => { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v }
