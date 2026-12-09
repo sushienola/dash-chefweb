@@ -1,134 +1,18 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Auditoria Sushi Leblon</title><meta name="robots" content="noindex,nofollow">
-<meta name="claude:search" content="Painel de auditoria interna de um restaurante, com indicadores de cancelamentos de itens, pagamentos, reaberturas de conta e balanço de compras e consumo de peixe. A pessoa navega por abas com gráficos de barras e linhas e tabelas ordenáveis. Visual minimalista em preto e rosa claro. Também chamado de dashboard de auditoria ou relatório de cancelamentos.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<style>
-:root{--bg:#fdf7f8;--card:#fff;--ink:#111;--mut:#8a7f82;--line:#f1e3e7;--pk:#f4d3dc}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);letter-spacing:.1px}
-header{padding:28px 32px 14px}header h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.3px}header p{margin:6px 0 0;color:var(--mut);font-size:12px}
-nav{display:flex;gap:2px;padding:0 32px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;background:var(--bg);flex-wrap:wrap}
-nav button{border:0;background:none;padding:12px 14px;cursor:pointer;font:inherit;color:var(--mut);border-bottom:2px solid transparent}nav button.on{color:var(--ink);border-bottom-color:var(--ink)}
-main{padding:24px 32px;max-width:1400px;margin:auto}.sec{display:none}.sec.on{display:block}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:24px}
-.k{background:var(--card);border:1px solid var(--line);padding:16px 18px}.k.alert{border-color:var(--pk)}.k .l{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}.k .v{font-size:26px;font-weight:600;margin-top:6px;letter-spacing:-.5px}.k .c{font-size:12px;color:var(--mut);margin-top:2px}.k.alert{background:var(--pk)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);padding:20px;margin-bottom:20px}.card h3{margin:0 0 4px;font-size:14px;font-weight:600}.card .sub{font-size:12px;color:var(--mut);margin-bottom:12px}
-.ch{position:relative;height:280px}
-table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:var(--mut);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--ink);padding:7px 6px;position:sticky;top:0;background:#fff;cursor:pointer}td{padding:7px 6px;border-bottom:1px solid var(--line)}td.n{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
-tbody tr:hover{background:var(--bg)}
-.tw{max-height:520px;overflow:auto}.find{padding-left:20px}.find li{margin:8px 0}.tag{display:inline-block;padding:1px 8px;background:var(--ink);color:#fff;font-size:11px;font-weight:500}
-input.f{padding:8px 10px;border:1px solid var(--line);width:280px;margin-bottom:10px;font:inherit;background:var(--bg)}
-</style></head><body>
-<header><h1>Auditoria Sushi Leblon · 09/10 a 09/12/2026</h1><p>CONFIDENCIAL · indícios para apuração, não conclusões · referência de "erro normal": Nola</p></header>
-<div id="login" style="max-width:360px;margin:80px auto;padding:0 32px"><p id="msg" style="color:var(--mut);font-size:13px">Carregando…</p></div>
-<div id="app" style="display:none"><nav id="nav"></nav><main>
-<section class="sec on" id="s-resumo"><div class="kpis" id="kpis"></div>
-<div class="grid"><div class="card"><h3>% das vendas do salão que foi cancelado</h3><div class="sub">Mesma régua nas duas lojas</div><div class="ch"><canvas id="cTaxa"></canvas></div></div>
-<div class="card"><h3>Cancelamento por dia (R$, salão)</h3><div class="sub">Sushi × Nola</div><div class="ch"><canvas id="cDia"></canvas></div></div></div>
-<div class="card"><h3>Principais achados</h3><ol class="find" id="achados"></ol></div></section>
-<section class="sec" id="s-canc"><div class="grid">
-<div class="card"><h3>Quem cancelou (Sushi)</h3><div class="sub">R$ cancelado · em preto a parte suspeita</div><div class="ch"><canvas id="cOp"></canvas></div></div>
-<div class="card"><h3>Hora do cancelamento (R$, salão)</h3><div class="sub">Sushi × Nola</div><div class="ch"><canvas id="cHora"></canvas></div></div>
-<div class="card"><h3>Mesas com mais cancelamento suspeito (Sushi)</h3><div class="ch"><canvas id="cMesa"></canvas></div></div>
-<div class="card"><h3>Tempo entre lançar e cancelar (% dos itens, salão)</h3><div class="sub">Distribuição parecida nas duas casas; em preto, os do Sushi sem motivo</div><div class="ch"><canvas id="cTempo"></canvas></div></div>
-<div class="card"><h3>Garçom que lançou o item cancelado (Sushi)</h3><div class="ch"><canvas id="cGarc"></canvas></div></div></div>
-<div class="grid"><div class="card"><h3>Operadores — Sushi × Nola</h3><div class="tw" id="tOp"></div></div>
-<div class="card"><h3>Duplas garçom → operador (Sushi)</h3><div class="tw" id="tPar"></div></div></div>
-<div class="card"><h3>Produtos mais cancelados (Sushi, salão)</h3><div class="tw" id="tProd"></div></div></section>
-<section class="sec" id="s-susp"><div class="card"><h3>Cancelamentos suspeitos <span class="tag" id="nSusp"></span></h3><div class="sub">Sem motivo e (depois do cupom emitido ou com a conta já recebida). A coluna Min é o tempo entre lançar e cancelar. Conferir com câmera e comanda.</div><input class="f" placeholder="Filtrar (operador, mesa, produto, data…)" oninput="filt('tSusp',this.value)"><div class="tw" id="tSusp"></div></div>
-<div class="card"><h3>Cancelados em conta paga em dinheiro (Sushi) <span class="tag" id="nDin"></span></h3><div class="sub">Item retirado de uma conta paga, no todo ou em parte, em dinheiro.</div><div class="tw" id="tDin"></div></div></section>
-<section class="sec" id="s-caixa"><div class="grid"><div class="card"><h3>Reaberturas de conta por operador</h3><div class="sub">Reabrir conta fechada permite tirar item e fechar com valor menor</div><div class="ch"><canvas id="cReab"></canvas></div></div>
-<div class="card"><h3>Caixa</h3><ul class="find"><li><b>Nenhuma sangria</b> registrada em 2 meses, nas duas lojas.</li><li><b>Nenhuma diferença de caixa</b> registrada.</li><li>Vendas em dinheiro no Sushi: <b id="vDin"></b>.</li><li>Pagamentos feitos com dinheiro do cofre no Sushi: <b>R$ 106 mil</b> (extras, férias, VT, "emprestado Nola").</li></ul><h3 style="margin-top:14px">Maiores saídas do cofre (Sushi)</h3><div class="tw" id="tCof"></div></div></div></section>
-<section class="sec" id="s-compras"><div class="card"><h3>Contas lançadas à mão com nome parecido com fornecedor</h3><div class="sub">"G E P PESCADO/PESCADOR/PESGADOR" no meio da sequência de notas da G C P PESCADO LTDA, sem pedido de compra. Conferir NF 183, 188 e 189.</div><div class="tw" id="tGep"></div></div></section>
-<section class="sec" id="s-peixe"><div class="kpis" id="kpisP"></div>
-<div class="grid"><div class="card"><h3>Salmão por mês (kg)</h3><div class="sub">Comprado × usado pelas vendas (fichas, em bruto) × registrado na limpeza</div><div class="ch"><canvas id="cSal"></canvas></div></div>
-<div class="card"><h3>Atum por mês (kg)</h3><div class="sub">Comprado já limpo × usado pelas vendas (fichas)</div><div class="ch"><canvas id="cAt2"></canvas></div></div>
-<div class="card"><h3>Cancelamento por estação (Sushi)</h3><div class="sub">Pela impressora do produto. Sushi bar = COPA 3, 5, 6, 8, 9, 10</div><div class="ch"><canvas id="cEst"></canvas></div></div>
-<div class="card"><h3>Balanço do período</h3><div class="tw" id="tBal"></div><p class="sub" style="margin-top:8px">Não desconta variação de estoque. Fichas do ChefWeb (inclui combinados); pratos com peixe sem ficha entram com estimativa conservadora.</p></div></div>
-<div class="card"><h3>Onde o peixe some — novembro (mês fechado)</h3><div class="sub">Estoque contado em 31/10 e 30/11 · vendas pelas fichas do ChefWeb</div><div class="tw" id="tFluxo"></div></div>
-<div class="card"><h3>Pratos com peixe que estão sem o peixe na ficha</h3><div class="tw" id="tSem"></div></div></section>
-<section class="sec" id="s-listas"><div class="card"><h3>Dados completos para consulta</h3><div class="sub">Escolha a lista, filtre por qualquer texto (nome, mesa, produto, data, fornecedor…) e baixe em CSV.</div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><select id="lsel" onchange="abrirLista()" style="padding:8px;border:1px solid var(--line);font:inherit;background:#fff">
-<option value="cancelamentos">Cancelamentos (Sushi e Nola, item a item)</option><option value="reaberturas">Reaberturas de conta</option><option value="descontos">Descontos</option><option value="contas_pagar">Contas a pagar</option><option value="compras">Compras (R016)</option><option value="consumo_prato">Consumo de peixe por prato</option><option value="pratos_sem_peixe_ficha">Pratos sem peixe na ficha</option><option value="peixe_fluxo">Fluxo do peixe (novembro)</option><option value="peixe_balanco">Balanço do peixe (período)</option></select>
-<input class="f" id="lbusca" placeholder="Filtrar…" oninput="filtrarLista()" style="margin:0"><button onclick="baixarLista()" style="padding:8px 14px;background:#111;color:#fff;border:0;font:inherit;cursor:pointer">Baixar CSV</button><span id="lcont" class="sub" style="margin:0"></span></div><div class="tw" id="tLista" style="max-height:640px"></div></div></section>
-</main></div>
-<script>
-const SU='https://bxaogbxizxhwpphdisri.supabase.co/rest/v1/rpc/',SK='sb_publishable_v8zJHokeUnRsdBt6UiOdjw_4-A9SZyU';let SENHA='',D=null;
-async function rpc(f,b){const r=await fetch(SU+f,{method:'POST',headers:{apikey:SK,Authorization:'Bearer '+SK,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error('Erro '+r.status);return r.json()}
-async function gunzip(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(s).text())}
-async function entrar(){const s='';
- try{const r=await rpc('auditoria_painel',{p_senha:s});if(r&&r.erro){msg.textContent=r.erro;return}
- if(!r||!r.dados){msg.textContent='Os dados ainda não foram carregados.';return}
- 
- D=await gunzip(r.dados);login.style.display='none';app.style.display='block';iniciar()}catch(err){msg.textContent='Não foi possível carregar: '+err.message}}
-entrar();
-const CACHE={};let LROWS=[],LFIL=[];
-async function abrirLista(){const t=lsel.value;tLista.innerHTML='<p class="sub">Carregando…</p>';
- if(!CACHE[t]){const r=await rpc('auditoria_lista',{p_senha:SENHA,p_tabela:t});if(r.erro){tLista.innerHTML='<p class="sub">'+r.erro+'</p>';return}CACHE[t]=r.linhas||[]}
- LROWS=CACHE[t];filtrarLista()}
-function filtrarLista(){const q=(lbusca.value||'').toLowerCase();LFIL=q?LROWS.filter(r=>JSON.stringify(r).toLowerCase().includes(q)):LROWS;
- lcont.textContent=num(LFIL.length)+' linhas'+(LFIL.length>500?' (mostrando 500; o CSV leva todas)':'');
- if(!LFIL.length){tLista.innerHTML='<p class="sub">Nada encontrado.</p>';return}
- const cols=Object.keys(LFIL[0]).filter(c=>c!=='id');
- tLista.innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+c.replace(/_/g,' ')+'</th>').join('')+'</tr></thead><tbody>'+LFIL.slice(0,500).map(r=>'<tr>'+cols.map(c=>{let v=r[c];if(v===null||v===undefined)v='';if(typeof v==='number')return '<td class="n">'+(Math.abs(v)>=1000||Number.isInteger(v)?num(Math.round(v*100)/100):v.toLocaleString('pt-BR'))+'</td>';if(typeof v==='boolean')v=v?'sim':'não';if(/^\d{4}-\d\d-\d\dT/.test(v))v=v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4);return '<td>'+String(v).replace(/</g,'&lt;')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table>'}
-function baixarLista(){if(!LFIL.length)return;const cols=Object.keys(LFIL[0]).filter(c=>c!=='id');const esc=v=>{v=v==null?'':String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const t='\ufeff'+cols.join(';')+'\n'+LFIL.map(r=>cols.map(c=>esc(typeof r[c]==='number'?String(r[c]).replace('.',','):r[c])).join(';')).join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='auditoria_'+lsel.value+'.csv';a.click()}
-const brlG=v=>v==null?'':'R$ '+Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0}),num=v=>Number(v).toLocaleString('pt-BR');
-function iniciar(){
-const cS='#111111',cN='#e9a9ba',cR='#111111',cL='#f6dbe2';
-const brl=v=>v==null?'':'R$ '+Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0});
-const num=v=>Number(v).toLocaleString('pt-BR');
-const secs=[['resumo','Resumo'],['canc','Cancelamentos'],['susp','Suspeitos'],['caixa','Caixa e reaberturas'],['compras','Compras'],['peixe','Peixe e sushi bar'],['listas','Listas completas']];
-nav.innerHTML=secs.map(([k,t],i)=>`<button class="${i?'':'on'}" onclick="ir('${k}',this)">${t}</button>`).join('');
-function ir(k,b){if(k==='listas'&&!LROWS.length)abrirLista();document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id=='s-'+k));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b))}
-const s=D.R['1'],n=D.R['2'];
-const K=[['Cancelado no salão (Sushi)',brl(s.salao_v),`${D.R.taxa_sushi.toFixed(2).replace('.',',')}% das vendas · Nola ${D.R.taxa_nola.toFixed(2).replace('.',',')}%`],
-['Excesso estimado vs. Nola',brl(D.R.excesso),'2 meses, se o Sushi cancelasse na taxa do Nola',1],
-['Sem motivo',num(s.sem_mot_n)+' itens',brl(s.sem_mot_v)+' · Nola: 0',1],
-['Depois do cupom emitido',num(s.cup_sal_n)+' itens',brl(s.cup_sal_v)+' · Nola: '+n.cup_sal_n+' itens'],
-['Dinheiro nos cancelamentos após cupom',(s.cup_din/s.cup_casados*100).toFixed(0)+'%','só '+(s.contas_din/s.contas*100).toFixed(1).replace('.',',')+'% das contas são em dinheiro ('+((s.cup_din/s.cup_casados)/(s.contas_din/s.contas)).toFixed(1).replace('.',',')+'x)',1],
-['Suspeitos',brl(s.susp_v),num(s.susp_n)+' itens para conferir',1],
-['Conta já recebida',num(s.receb_n)+' itens',brl(s.receb_v)+' · Nola: 0'],
-['Em conta paga em dinheiro (salão)',brl(s.cup_din_v),num(s.cup_din)+' itens · Nola '+brl(n.cup_din_v)],
-['Bebidas canceladas (salão)',brl(s.bebida_v),'Nola '+brl(n.bebida_v)]];
-kpis.innerHTML=K.map(k=>`<div class="k ${k[3]?'alert':''}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="c">${k[2]}</div></div>`).join('');
-achados.innerHTML=D.achados.map(x=>'<li>'+x+'</li>').join('');
-Chart.defaults.font.family='Helvetica Neue,Helvetica,Arial';Chart.defaults.color='#8a7f82';Chart.defaults.borderColor='#f1e3e7';Chart.defaults.font.size=11;
-const o=(x={})=>Object.assign({responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}},x);
-new Chart(cTaxa,{type:'bar',data:{labels:['Sushi','Nola'],datasets:[{data:[D.R.taxa_sushi,D.R.taxa_nola],backgroundColor:[cS,cN]}]},options:o({plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v+'%'}}}})});
-new Chart(cDia,{type:'line',data:{labels:D.diario.map(r=>r.data),datasets:[{label:'Sushi',data:D.diario.map(r=>r.Sushi),borderColor:cS,pointRadius:0,tension:.2},{label:'Nola',data:D.diario.map(r=>r.Nola),borderColor:cN,pointRadius:0,tension:.2}]},options:o()});
-new Chart(cOp,{type:'bar',data:{labels:D.op.map(r=>r.quem_cancelou),datasets:[{label:'Suspeito',data:D.op.map(r=>r.suspeitos_valor),backgroundColor:cR},{label:'Demais',data:D.op.map(r=>r.valor-r.suspeitos_valor),backgroundColor:cL}]},options:o({indexAxis:'y',scales:{x:{stacked:true},y:{stacked:true}}})});
-new Chart(cHora,{type:'bar',data:{labels:D.hora.map(r=>r.hora+'h'),datasets:[{label:'Sushi',data:D.hora.map(r=>r.Sushi),backgroundColor:cS},{label:'Nola',data:D.hora.map(r=>r.Nola),backgroundColor:cN}]},options:o()});
-new Chart(cMesa,{type:'bar',data:{labels:D.mesa.map(r=>'Mesa '+r.mesa),datasets:[{label:'Suspeito (R$)',data:D.mesa.map(r=>r.suspeitos_valor),backgroundColor:cR},{label:'Total cancelado (R$)',data:D.mesa.map(r=>r.valor),backgroundColor:cL}]},options:o({indexAxis:'y'})});
-new Chart(cGarc,{type:'bar',data:{labels:D.garc.map(r=>r.atendente_que_lancou||'(sem nome)'),datasets:[{label:'Suspeito',data:D.garc.map(r=>r.suspeitos_valor),backgroundColor:cR},{label:'Demais',data:D.garc.map(r=>r.valor-r.suspeitos_valor),backgroundColor:cL}]},options:o({indexAxis:'y',scales:{x:{stacked:true},y:{stacked:true}}})});
-const FS=D.R['1'].faixas,FN=D.R['2'].faixas,ts=FS.reduce((a,b)=>a+b.n,0),tn=FN.reduce((a,b)=>a+b.n,0);
-new Chart(cTempo,{type:'bar',data:{labels:FS.map(f=>f.faixa),datasets:[{label:'Sushi sem motivo',data:FS.map(f=>f.n_sem/ts*100),backgroundColor:cR,stack:'s'},{label:'Sushi com motivo',data:FS.map(f=>(f.n-f.n_sem)/ts*100),backgroundColor:cL,stack:'s'},{label:'Nola',data:FN.map(f=>f.n/tn*100),backgroundColor:cN,stack:'n'}]},options:o({scales:{y:{ticks:{callback:v=>v+'%'}}}})});
-new Chart(cReab,{type:'bar',data:{labels:D.reab.map(r=>r.operador+' ('+r.Loja+')'),datasets:[{label:'Reaberturas',data:D.reab.map(r=>r.reaberturas),backgroundColor:D.reab.map(r=>r.Loja=='Sushi'?cS:cN)}]},options:o({indexAxis:'y',plugins:{legend:{display:false}}})});
-function tab(id,rows,cols){const h=`<table><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>{let v=r[c[0]];const t=c[2];return `<td class="${t?'n':''}">${t=='R'?brl(v):t=='N'?(v==null?'':num(Math.round(v))):t=='P'?(v==null?'':v+'%'):(v??'')}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;document.getElementById(id).innerHTML=h;
- document.querySelectorAll('#'+id+' th').forEach((th,i)=>th.onclick=()=>{const k=cols[i][0];const dir=th.dataset.d=th.dataset.d=='a'?'d':'a';rows.sort((a,b)=>(a[k]>b[k]?1:-1)*(dir=='a'?1:-1));tab(id,rows,cols)})}
-function filt(id,q){q=q.toLowerCase();document.querySelectorAll('#'+id+' tbody tr').forEach(tr=>tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none')}
-tab('tOp',[...D.op,...D.opn],[['Loja','Loja'],['quem_cancelou','Operador'],['itens','Itens','N'],['valor','R$','R'],['pct_sem_motivo','% sem motivo','P'],['apos_cupom','Após cupom','N'],['conta_paga_dinheiro','Conta em dinheiro','N'],['suspeitos_valor','Suspeito R$','R']]);
-tab('tPar',D.par,[['atendente_que_lancou','Lançou'],['quem_cancelou','Cancelou'],['itens','Itens','N'],['valor','R$','R'],['suspeitos_valor','Suspeito R$','R']]);
-tab('tProd',D.prod,[['produto','Produto'],['itens','Qtd','N'],['valor','R$','R'],['sem_motivo','Sem motivo','N']]);
-const cc=[['data_caixa','Data'],['mesa','Mesa'],['cupom','Cupom'],['produto','Produto'],['total','R$','R'],['atendente_que_lancou','Lançou'],['hora_lancamento','Lançado'],['quem_cancelou','Cancelou'],['hora_cancelamento','Cancelado'],['min_ate_cancelar','Min','N'],['situacao','Situação'],['formas','Pagamento']];
-tab('tSusp',D.susp,cc);nSusp.textContent=D.susp.length+' itens';tab('tDin',D.din,cc);nDin.textContent=D.din.length+' itens';
-vDin.textContent=brl(s.cash_vendas);
-tab('tCof',D.cof,[['credor','Credor'],['count','Qtd','N'],['sum','R$','R']]);
-tab('tGep',D.gep,[['credor','Credor'],['doc','NF'],['plano2','Plano'],['valor','R$','R'],['emissao','Emissão'],['data_pgto','Pago em'],['historico','Histórico'],['controle','Controle']]);
-
-const P=D.P,M=P.mens;
-kpisP.innerHTML=[['Salmão comprado sem explicação',num(Math.round(P.bal[0].diferenca_kg))+' kg',brl(P.bal[0].diferenca_R)+' em 2 meses',1],
-['Salmão comprado',num(Math.round(P.bal[0].comprado_kg))+' kg',brl(P.bal[0].comprado_R)],
-['Salmão usado pelas vendas',num(Math.round(P.bal[0].consumo_em_bruto_kg))+' kg','pelas fichas, em filé'],
-['Atum sem explicação',num(Math.round(P.bal[1].diferenca_kg))+' kg',brl(P.bal[1].diferenca_R)+' · comprado já limpo',1],
-['Sushi bar: cancelado',brl(P.est[0].valor),num(P.est[0].itens)+' itens · '+brl(P.est[0].suspeitos_valor)+' suspeitos',1]].map(k=>`<div class="k ${k[3]?'alert':''}"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="c">${k[2]}</div></div>`).join('');
-new Chart(cSal,{type:'bar',data:{labels:M.map(r=>r.mes),datasets:[{label:'Comprado',data:M.map(r=>r.salmao_comprado_kg),backgroundColor:cS},{label:'Usado nas vendas (bruto)',data:M.map(r=>r.salmao_vendido_limpo_kg/P.rend_s),backgroundColor:cN},{label:'Limpeza registrada',data:M.map(r=>r.salmao_limpeza_bruto_kg),backgroundColor:'#d6cfd1'}]},options:o()});
-new Chart(cAt2,{type:'bar',data:{labels:M.map(r=>r.mes),datasets:[{label:'Comprado',data:M.map(r=>r.atum_comprado_kg),backgroundColor:cS},{label:'Usado nas vendas',data:M.map(r=>r.atum_vendido_limpo_kg),backgroundColor:cN}]},options:o()});
-new Chart(cEst,{type:'bar',data:{labels:P.est.map(r=>r.estacao),datasets:[{label:'Suspeito',data:P.est.map(r=>r.suspeitos_valor),backgroundColor:cR},{label:'Demais',data:P.est.map(r=>r.valor-r.suspeitos_valor),backgroundColor:cL}]},options:o({indexAxis:'y',scales:{x:{stacked:true},y:{stacked:true}}})});
-tab('tBal',P.bal,[['peixe','Peixe'],['comprado_kg','Comprado kg','N'],['consumo_em_bruto_kg','Usado kg','N'],['diferenca_kg','Diferença kg','N'],['diferenca_R','Diferença R$','R'],['leitura','Leitura']]);
-tab('tFluxo',P.fluxo,[['peixe','Peixe'],['etapa','Etapa'],['kg','kg','N'],['perda_kg','Some (kg)','N'],['perda_R','Some (R$)','R']]);
-tab('tSem',P.sem,[['produto','Prato'],['qtd','Vendidos','N'],['valor','R$','R'],['g_salmao_estimado','g estimado','N']]);
-window.ir=ir;window.filt=filt;
-}
-</script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <meta name="theme-color" content="#f6e7cf" />
+    <title>Auditoria · Sushi Leblon</title>
+    <meta name="robots" content="noindex,nofollow" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/auditoria/main.jsx"></script>
+  </body>
+</html>

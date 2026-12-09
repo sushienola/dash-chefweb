@@ -1,0 +1,4 @@
+.aud-busca { width: 100%; max-width: 420px; border-radius: 999px; padding: 9px 16px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; margin-bottom: 10px; }
+.aud-linha { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.aud-bt { border-radius: 999px; padding: 7px 16px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; cursor: pointer; font-weight: 600; }
+.aud-bt:hover { background: #f1ebe2; }
