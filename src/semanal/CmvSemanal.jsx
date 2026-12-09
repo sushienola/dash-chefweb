@@ -136,7 +136,7 @@ export default function CmvSemanal() {
     <div className="sem-pg">
       <header className="sem-topo">
         <div>
-          <div className="sem-marca">✦ CMV semanal</div>
+          <div className="sem-marca">✦ CMV semanal · <a href="/auditoria/" style={{ color: 'inherit' }}>Auditoria (diretoria) →</a></div>
           <h1>CMV de <em>{nomeT}</em></h1>
           <p className="sem-sub">Semana de segunda a domingo · compras da TOTVS ÷ vendas da TOTVS{calc ? ` · dados até ${br(calc.ultimo)}` : ''}</p>
         </div>
