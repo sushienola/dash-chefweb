@@ -415,15 +415,6 @@ function Peixe({ D }) {
         <Kpi titulo="Atum sem explicação" valor={N(Math.round(b[1].diferenca_kg)) + ' kg'} sub={R0(b[1].diferenca_R) + ' de 09/10 a 08/12 (fixo)'} />
         <Kpi titulo="Sushi bar: cancelado" valor={est[0] ? R0(est[0].valor) : '—'} sub={est[0] ? N(est[0].itens) + ' itens' + (DEST != null ? ' · ' + R0(est[0].dest_valor) + ' com ' + DEST + '+ min' : '') : ''} />
       </div>
-      <Card titulo="Onde o peixe some — novembro (mês fechado)" ico="↓" extra={<M>estoque contado em 31/10 e 30/11</M>}>
-        <Tabela colunas={[
-          { k: 'peixe', t: 'Peixe', f: (v) => <B>{v}</B> }, { k: 'etapa', t: 'Etapa' },
-          { k: 'kg', t: 'kg', num: true, f: (v) => (v == null ? '' : N(Math.round(v))) },
-          { k: 'perda_kg', t: 'Some (kg)', num: true, f: (v) => (v == null ? '' : <B>{N(Math.round(v))}</B>) },
-          { k: 'perda_R', t: 'Some (R$)', num: true, f: (v) => (v == null ? '' : R0(v)) },
-        ]} linhas={comId(P.fluxo)} />
-        <Aviso>Vendas pelas fichas do ChefWeb (inclui combinados). A ficha do ChefWeb ainda considera 2,1 kg de atum por kg limpo; precisa corrigir, já que o atum chega limpo.</Aviso>
-      </Card>
       <div className="grade2">
         <Card titulo="Salmão por mês (kg)">
           <ResponsiveContainer width="100%" height={260}>
@@ -453,18 +444,10 @@ function Peixe({ D }) {
           </ResponsiveContainer>
         </Card>
       </div>
-      <div className="grade2">
-        <Card titulo="Cancelamento por estação (Sushi)" extra={<M>pela impressora do produto</M>}>
-          <Empilhada dados={est} rot="estacao" altura={240} />
-          <Aviso>Sushi bar = COPA 3, 5, 6, 8, 9, 10 · Bar = COPA, COPA 2, BAR · Sobremesa = COPA 4.</Aviso>
-        </Card>
-        <Card titulo="Pratos com peixe sem o peixe na ficha">
-          <Tabela colunas={[
-            { k: 'produto', t: 'Prato', f: (v) => <B>{v}</B> }, { k: 'qtd', t: 'Vendidos', num: true, f: N },
-            { k: 'valor', t: 'R$', num: true, f: R0 }, { k: 'g_salmao_estimado', t: 'g estimado', num: true, f: N },
-          ]} linhas={comId(P.sem)} />
-        </Card>
-      </div>
+      <Card titulo="Cancelamento por estação (Sushi)" extra={<M>pela impressora do produto</M>}>
+        <Empilhada dados={est} rot="estacao" altura={240} />
+        <Aviso>Sushi bar = COPA 3, 5, 6, 8, 9, 10 · Bar = COPA, COPA 2, BAR · Sobremesa = COPA 4.</Aviso>
+      </Card>
     </>
   )
 }
