@@ -2,3 +2,4 @@
 .aud-linha { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .aud-bt { border-radius: 999px; padding: 7px 16px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; cursor: pointer; font-weight: 600; }
 .aud-bt:hover { background: #f1ebe2; }
+.aud-data { border-radius: 999px; padding: 7px 12px; border: 1px solid var(--borda-forte); background: var(--papel); font: inherit; font-size: 13px; }
