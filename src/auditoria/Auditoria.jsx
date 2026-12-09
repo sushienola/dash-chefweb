@@ -25,6 +25,9 @@ async function gunzip(b64) {
   return JSON.parse(await new Response(s).text())
 }
 
+// destaque opcional: itens cancelados X min ou mais depois do lançamento (null = desligado)
+let DEST = null
+const rotDest = () => DEST + ' min ou mais depois de lançar'
 const COR = { sushi: '#8e5bd6', nola: '#f3b48f', susp: '#c94a3d', resto: '#e6d8fb', cinza: '#d9cfc2', verde: '#3d8f5f' }
 const pct = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (v * 100).toFixed(d).replace('.', ',') + '%')
 const B = ({ children }) => <b style={{ fontWeight: 600 }}>{children}</b>
@@ -42,13 +45,13 @@ function agrupa(lista, chave) {
   return [...g.entries()].map(([k, a]) => ({
     k, itens: a.length, valor: sm(a, (c) => c.total), sem_motivo: a.filter((c) => c.sem_motivo).length,
     apos_cupom: a.filter((c) => c.com_cupom).length, conta_paga_dinheiro: a.filter((c) => c.dinheiro).length,
-    mediana_min_lanc_cancel: med(a.map((c) => c.min_ate_cancelar)), suspeitos: a.filter((c) => c.suspeito).length,
-    suspeitos_valor: sm(a.filter((c) => c.suspeito), (c) => c.total), pct_sem_motivo: Math.round(a.filter((c) => c.sem_motivo).length / a.length * 100),
+    mediana_min_lanc_cancel: med(a.map((c) => c.min_ate_cancelar)), dest: a.filter((c) => c.dest).length,
+    dest_valor: sm(a.filter((c) => c.dest), (c) => c.total), pct_sem_motivo: Math.round(a.filter((c) => c.sem_motivo).length / a.length * 100),
   })).sort((a, b) => b.valor - a.valor)
 }
-function calcular(B, ini, fim) {
+function calcular(B, ini, fim, x) {
   const dentro = (d) => d && d >= ini && d <= fim
-  const canc = B.cancelamentos.filter((c) => dentro(c.data))
+  const canc = B.cancelamentos.filter((c) => dentro(c.data)).map(({ suspeito, ...c }) => ({ ...c, dest: x != null && c.min_ate_cancelar != null && c.min_ate_cancelar >= x }))
   const vd = B.vendas_dia.filter((v) => dentro(v.dia))
   const R = {}
   ;[1, 2].forEach((lj) => {
@@ -60,7 +63,7 @@ function calcular(B, ini, fim) {
       salao_sem_mot_n: s.filter((c) => c.sem_motivo).length, sem_mot_n: s.filter((c) => c.sem_motivo).length,
       cup_sal_n: cup.length, cup_sal_v: sm(cup, (c) => c.total), receb_n: s.filter((c) => c.situacao === 'CONTA RECEBIDA').length,
       cup_casados: cas.length, cup_din: cas.filter((c) => c.dinheiro).length, bebida_v: sm(s.filter((c) => c.bebida), (c) => c.total),
-      susp_v: sm(s.filter((c) => c.suspeito), (c) => c.total), susp_n: s.filter((c) => c.suspeito).length, med_min: med(s.map((c) => c.min_ate_cancelar)),
+      dest_v: sm(s.filter((c) => c.dest), (c) => c.total), dest_n: s.filter((c) => c.dest).length, med_min: med(s.map((c) => c.min_ate_cancelar)),
       faixas: FAIXAS.map((f) => { const a = s.filter((c) => c.faixa_tempo === f); return { faixa: f, n: a.length, n_sem: a.filter((c) => c.sem_motivo).length } }),
     }
   })
@@ -89,10 +92,10 @@ function calcular(B, ini, fim) {
     op: agrupa(S, (c) => c.quem_cancelou).map((x) => ({ ...x, quem_cancelou: x.k, Loja: 'Sushi' })).slice(0, 8),
     opn: agrupa(canc.filter((c) => c.loja === 2), (c) => c.quem_cancelou).map((x) => ({ ...x, quem_cancelou: x.k, Loja: 'Nola' })),
     garc: agrupa(Ss, (c) => c.atendente_que_lancou).map((x) => ({ ...x, atendente_que_lancou: x.k })).slice(0, 12),
-    mesa: agrupa(Ss, (c) => c.mesa).map((x) => ({ ...x, mesa: x.k })).sort((a, b) => b.suspeitos_valor - a.suspeitos_valor).slice(0, 12),
+    mesa: agrupa(Ss, (c) => c.mesa).map((x) => ({ ...x, mesa: x.k })).sort((a, b) => (x != null ? b.dest_valor - a.dest_valor : b.valor - a.valor)).slice(0, 12),
     est: agrupa(S, (c) => c.estacao || 'Outros').map((x) => ({ ...x, estacao: x.k })),
     par, prod: [...prodM.values()].sort((a, b) => b.valor - a.valor).slice(0, 15),
-    susp: canc.filter((c) => c.suspeito).map(fmtItem), din: S.filter((c) => c.dinheiro).map(fmtItem),
+    itens: Ss.filter((c) => x == null || c.dest).map(fmtItem), din: S.filter((c) => c.dinheiro).map(fmtItem),
     reab: [...reab.values()].sort((a, b) => b.reaberturas - a.reaberturas), cof: [...cof.values()].sort((a, b) => b.sum - a.sum).slice(0, 15),
     dias: new Set(vd.filter((v) => v.loja === 1).map((v) => v.dia)).size,
   }
@@ -105,7 +108,7 @@ const PRESETS = [
 ]
 
 const ABAS = [
-  { id: 'resumo', nome: 'Resumo' }, { id: 'canc', nome: 'Cancelamentos' }, { id: 'susp', nome: 'Suspeitos' },
+  { id: 'resumo', nome: 'Resumo' }, { id: 'canc', nome: 'Cancelamentos' }, { id: 'itens', nome: 'Itens cancelados' },
   { id: 'caixa', nome: 'Caixa e reaberturas' }, { id: 'compras', nome: 'Compras' }, { id: 'peixe', nome: 'Peixe e sushi bar' },
   { id: 'listas', nome: 'Listas completas' },
 ]
@@ -114,6 +117,9 @@ export default function Auditoria() {
   const [aba, setAba] = useState('resumo')
   const [ini, setIni] = useState('2026-10-09')
   const [fim, setFim] = useState('2026-12-09')
+  const [destOn, setDestOn] = useState(false)
+  const [destMin, setDestMin] = useState(30)
+  DEST = destOn ? Number(destMin) || 0 : null
   const st = useDados(async () => {
     const b = await base()
     return { B: b, P0: await gunzip(b.__painel) }
@@ -121,8 +127,9 @@ export default function Auditoria() {
   const D = useMemo(() => {
     if (!st.dados) return null
     const { B: b, P0 } = st.dados
-    return { ...P0, ...calcular(b, ini, fim), P: { ...P0.P, est: calcular(b, ini, fim).est } }
-  }, [st.dados, ini, fim])
+    const c = calcular(b, ini, fim, destOn ? Number(destMin) || 0 : null)
+    return { ...P0, ...c, P: { ...P0.P, est: c.est } }
+  }, [st.dados, ini, fim, destOn, destMin])
   const preset = PRESETS.find((p) => p.ini === ini && p.fim === fim)
 
   return (
@@ -138,6 +145,12 @@ export default function Auditoria() {
           <input type="date" className="aud-data" value={ini} min="2026-10-09" max={fim} onChange={(e) => e.target.value && setIni(e.target.value)} />
           <span className="muted">até</span>
           <input type="date" className="aud-data" value={fim} min={ini} max="2026-12-09" onChange={(e) => e.target.value && setFim(e.target.value)} />
+          <label className={'aud-dest' + (destOn ? ' on' : '')}>
+            <input type="checkbox" checked={destOn} onChange={(e) => setDestOn(e.target.checked)} />
+            destacar cancelados
+            <input type="number" min="0" step="5" value={destMin} onChange={(e) => { setDestMin(e.target.value); setDestOn(true) }} />
+            min ou mais depois de lançar
+          </label>
         </div>
       </header>
       <Abas ativa={aba} onChange={setAba} abas={ABAS} />
@@ -146,7 +159,7 @@ export default function Auditoria() {
           <>
             {aba === 'resumo' && <Resumo D={D} />}
             {aba === 'canc' && <Cancelamentos D={D} />}
-            {aba === 'susp' && <Suspeitos D={D} />}
+            {aba === 'itens' && <Itens D={D} />}
             {aba === 'caixa' && <Caixa D={D} />}
             {aba === 'compras' && <Compras D={D} />}
             {aba === 'peixe' && <Peixe D={D} />}
@@ -170,7 +183,7 @@ function Resumo({ D }) {
     ['Com a conta já recebida', N(s.receb_n) + ' itens', pct(s.receb_n / s.salao_n), N(n.receb_n) + ' itens', pct(n.receb_n / n.salao_n)],
     ['Após cupom, em conta paga em dinheiro', N(s.cup_din) + ' de ' + N(s.cup_casados), pct(s.cup_din / s.cup_casados), N(n.cup_din) + ' de ' + N(n.cup_casados), pct(n.cup_din / n.cup_casados)],
     ['Bebidas canceladas', R0(s.bebida_v), pct(s.bebida_v / s.salao_v), R0(n.bebida_v), pct(n.bebida_v / n.salao_v)],
-    ['Suspeitos (sem motivo + após cupom/conta recebida)', R0(s.susp_v), pct(s.susp_v / s.salao_v), R0(n.susp_v), pct(n.susp_v / n.salao_v)],
+    ...(DEST != null ? [['Cancelados ' + rotDest(), R0(s.dest_v), pct(s.dest_v / s.salao_v), R0(n.dest_v), pct(n.dest_v / n.salao_v)]] : []),
     ['Mediana entre lançar e cancelar', s.med_min + ' min', '', n.med_min + ' min', ''],
   ].map((l, i) => ({ id: i, ind: l[0], s: l[1], ps: l[2], n: l[3], pn: l[4] }))
   return (
@@ -225,7 +238,7 @@ function Resumo({ D }) {
 }
 
 function Empilhada({ dados, rot, altura = 300 }) {
-  const d = dados.map((x) => ({ ...x, nome: x[rot] || '(sem nome)', resto: (x.valor || 0) - (x.suspeitos_valor || 0) }))
+  const d = dados.map((x) => ({ ...x, nome: x[rot] || '(sem nome)', resto: (x.valor || 0) - (DEST != null ? x.dest_valor || 0 : 0) }))
   return (
     <ResponsiveContainer width="100%" height={altura}>
       <BarChart data={d} layout="vertical" margin={{ top: 4, right: 10, left: 10, bottom: 0 }}>
@@ -234,8 +247,8 @@ function Empilhada({ dados, rot, altura = 300 }) {
         <YAxis type="category" dataKey="nome" width={150} fontSize={11} tickLine={false} axisLine={false} />
         <Tooltip {...tooltipStyle} formatter={(v) => R0(v)} />
         <Legend iconType="circle" />
-        <Bar dataKey="suspeitos_valor" name="Suspeito" stackId="a" fill={COR.susp} />
-        <Bar dataKey="resto" name="Demais" stackId="a" fill={COR.resto} radius={[0, 6, 6, 0]} />
+        {DEST != null && <Bar dataKey="dest_valor" name={rotDest()} stackId="a" fill={COR.susp} />}
+        <Bar dataKey="resto" name={DEST != null ? 'Demais' : 'Cancelado'} stackId="a" fill={DEST != null ? COR.resto : COR.sushi} radius={[0, 6, 6, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -249,7 +262,7 @@ const colOp = (k, t) => [
   { k: 'apos_cupom', t: 'Após cupom', num: true, f: N },
   { k: 'conta_paga_dinheiro', t: 'Conta em dinheiro', num: true, f: N },
   { k: 'mediana_min_lanc_cancel', t: 'Mediana min', num: true, f: N },
-  { k: 'suspeitos_valor', t: 'Suspeito', num: true, f: R0 },
+  ...(DEST != null ? [{ k: 'dest_valor', t: DEST + '+ min', num: true, f: R0 }] : []),
 ]
 
 function Cancelamentos({ D }) {
@@ -273,7 +286,7 @@ function Cancelamentos({ D }) {
             </BarChart>
           </ResponsiveContainer>
         </Card>
-        <Card titulo="Mesas com mais cancelamento suspeito (Sushi)" ico="▦" extra={<M>suspeito = sem motivo e cancelado depois do cupom ou com a conta recebida</M>}><Empilhada dados={D.mesa.map((m) => ({ ...m, mesa: 'Mesa ' + m.mesa }))} rot="mesa" /></Card>
+        <Card titulo="Mesas que mais cancelam (Sushi)" ico="▦" extra={DEST != null ? <M>ordenadas pelos cancelados {rotDest()}</M> : null}><Empilhada dados={D.mesa.map((m) => ({ ...m, mesa: 'Mesa ' + m.mesa }))} rot="mesa" /></Card>
         <Card titulo="Tempo entre lançar e cancelar" ico="◷" extra={<M>% dos itens do salão</M>}>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={tempo} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
@@ -296,7 +309,7 @@ function Cancelamentos({ D }) {
         <Card titulo="Duplas garçom → operador (Sushi)">
           <Tabela colunas={[
             { k: 'atendente_que_lancou', t: 'Lançou', f: (v) => <B>{v}</B> }, { k: 'quem_cancelou', t: 'Cancelou' },
-            { k: 'itens', t: 'Itens', num: true, f: N }, { k: 'valor', t: 'Cancelado', num: true, f: R0 }, { k: 'suspeitos_valor', t: 'Suspeito', num: true, f: R0 },
+            { k: 'itens', t: 'Itens', num: true, f: N }, { k: 'valor', t: 'Cancelado', num: true, f: R0 }, ...(DEST != null ? [{ k: 'dest_valor', t: DEST + '+ min', num: true, f: R0 }] : []),
           ]} linhas={comId(D.par)} />
         </Card>
         <Card titulo="Produtos mais cancelados (Sushi, salão)">
@@ -330,13 +343,13 @@ function Busca({ linhas, children }) {
   )
 }
 
-function Suspeitos({ D }) {
-  const susp = useMemo(() => comId(D.susp), [D]), din = useMemo(() => comId(D.din), [D])
+function Itens({ D }) {
+  const itens = useMemo(() => comId(D.itens), [D]), din = useMemo(() => comId(D.din), [D])
   return (
     <>
-      <Card titulo="Cancelamentos suspeitos" extra={<span className="tag">{susp.length} itens</span>}>
-        <p className="muted pequeno" style={{ marginTop: 0 }}>Sem motivo e (depois do cupom emitido ou com a conta já recebida). “Min” é o tempo entre lançar e cancelar. Conferir com câmera e comanda.</p>
-        <Busca linhas={susp}>{(l) => <Tabela colunas={colItem} linhas={l} />}</Busca>
+      <Card titulo={DEST != null ? 'Itens cancelados ' + rotDest() + ' (Sushi, salão)' : 'Itens cancelados (Sushi, salão)'} extra={<span className="tag">{N(itens.length)} itens</span>}>
+        <p className="muted pequeno" style={{ marginTop: 0 }}>“Min” é o tempo entre lançar e cancelar. Ligue o destaque de minutos no topo para ver só os cancelados depois de um certo tempo.</p>
+        <Busca linhas={itens}>{(l) => <Tabela colunas={colItem} linhas={l} />}</Busca>
       </Card>
       <Card titulo="Cancelados em conta paga em dinheiro (Sushi)" extra={<span className="tag">{din.length} itens</span>}>
         <Busca linhas={din}>{(l) => <Tabela colunas={colItem} linhas={l} />}</Busca>
@@ -400,7 +413,7 @@ function Peixe({ D }) {
       <div className="kpis">
         <Kpi titulo="Salmão comprado sem explicação" valor={N(Math.round(b[0].diferenca_kg)) + ' kg'} sub={R0(b[0].diferenca_R) + ' de 09/10 a 08/12 (fixo)'} />
         <Kpi titulo="Atum sem explicação" valor={N(Math.round(b[1].diferenca_kg)) + ' kg'} sub={R0(b[1].diferenca_R) + ' de 09/10 a 08/12 (fixo)'} />
-        <Kpi titulo="Sushi bar: cancelado" valor={est[0] ? R0(est[0].valor) : '—'} sub={est[0] ? N(est[0].itens) + ' itens · ' + R0(est[0].suspeitos_valor) + ' suspeitos' : ''} />
+        <Kpi titulo="Sushi bar: cancelado" valor={est[0] ? R0(est[0].valor) : '—'} sub={est[0] ? N(est[0].itens) + ' itens' + (DEST != null ? ' · ' + R0(est[0].dest_valor) + ' com ' + DEST + '+ min' : '') : ''} />
       </div>
       <Card titulo="Onde o peixe some — novembro (mês fechado)" ico="↓" extra={<M>estoque contado em 31/10 e 30/11</M>}>
         <Tabela colunas={[
@@ -472,7 +485,7 @@ function Listas({ ini, fim }) {
   const [t, setT] = useState('cancelamentos')
   const st = useDados(async () => {
     const b = await base()
-    return (b[t] || []).map((x, i) => ({ id: i, ...x }))
+    return (b[t] || []).map(({ suspeito, ...x }, i) => ({ id: i, ...x }))
   }, [t])
   const col = COL_DATA[t]
   const linhasPer = useMemo(() => (st.dados && col ? st.dados.filter((x) => { const d = String(x[col] || '').slice(0, 10); return d >= ini && d <= fim }) : st.dados), [st.dados, col, ini, fim])
