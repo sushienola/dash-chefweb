@@ -19,8 +19,8 @@ tbody tr:hover{background:var(--bg)}
 .tw{max-height:520px;overflow:auto}.find{padding-left:20px}.find li{margin:8px 0}.tag{display:inline-block;padding:1px 8px;background:var(--ink);color:#fff;font-size:11px;font-weight:500}
 input.f{padding:8px 10px;border:1px solid var(--line);width:280px;margin-bottom:10px;font:inherit;background:var(--bg)}
 </style></head><body>
-<header><h1>Auditoria Sushi Leblon · 09/10 a 09/12/2026</h1><p>CONFIDENCIAL · acesso com senha · indícios para apuração, não conclusões · referência de "erro normal": Nola</p></header>
-<div id="login" style="max-width:360px;margin:80px auto;padding:0 32px"><p style="color:var(--mut);font-size:13px">Área restrita à diretoria.</p><form onsubmit="entrar(event)"><input id="senha" type="password" placeholder="Senha" autocomplete="current-password" style="width:100%;padding:12px;border:1px solid var(--line);font:inherit;background:#fff"><button style="margin-top:10px;width:100%;padding:12px;background:#111;color:#fff;border:0;font:inherit;cursor:pointer">Entrar</button></form><p id="msg" style="color:#111;font-size:13px;margin-top:10px"></p></div>
+<header><h1>Auditoria Sushi Leblon · 09/10 a 09/12/2026</h1><p>CONFIDENCIAL · indícios para apuração, não conclusões · referência de "erro normal": Nola</p></header>
+<div id="login" style="max-width:360px;margin:80px auto;padding:0 32px"><p id="msg" style="color:var(--mut);font-size:13px">Carregando…</p></div>
 <div id="app" style="display:none"><nav id="nav"></nav><main>
 <section class="sec on" id="s-resumo"><div class="kpis" id="kpis"></div>
 <div class="grid"><div class="card"><h3>% das vendas do salão que foi cancelado</h3><div class="sub">Mesma régua nas duas lojas</div><div class="ch"><canvas id="cTaxa"></canvas></div></div>
@@ -56,12 +56,12 @@ input.f{padding:8px 10px;border:1px solid var(--line);width:280px;margin-bottom:
 const SU='https://bxaogbxizxhwpphdisri.supabase.co/rest/v1/rpc/',SK='sb_publishable_v8zJHokeUnRsdBt6UiOdjw_4-A9SZyU';let SENHA='',D=null;
 async function rpc(f,b){const r=await fetch(SU+f,{method:'POST',headers:{apikey:SK,Authorization:'Bearer '+SK,'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error('Erro '+r.status);return r.json()}
 async function gunzip(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(s).text())}
-async function entrar(e){if(e)e.preventDefault();const s=document.getElementById('senha').value;msg.textContent='Entrando…';
- try{const r=await rpc('auditoria_painel',{p_senha:s});if(r.erro){msg.textContent=r.erro==='senha incorreta'?'Senha incorreta.':r.erro;return}
- if(!r.dados){msg.textContent='Os dados ainda não foram carregados.';return}
- SENHA=s;try{sessionStorage.setItem('aud_s',s)}catch(_){}
- D=await gunzip(r.dados);login.style.display='none';app.style.display='block';iniciar()}catch(err){msg.textContent='Não foi possível entrar: '+err.message}}
-try{const s=sessionStorage.getItem('aud_s');if(s){senha.value=s;entrar()}}catch(_){}
+async function entrar(){const s='';
+ try{const r=await rpc('auditoria_painel',{p_senha:s});if(r&&r.erro){msg.textContent=r.erro;return}
+ if(!r||!r.dados){msg.textContent='Os dados ainda não foram carregados.';return}
+ 
+ D=await gunzip(r.dados);login.style.display='none';app.style.display='block';iniciar()}catch(err){msg.textContent='Não foi possível carregar: '+err.message}}
+entrar();
 const CACHE={};let LROWS=[],LFIL=[];
 async function abrirLista(){const t=lsel.value;tLista.innerHTML='<p class="sub">Carregando…</p>';
  if(!CACHE[t]){const r=await rpc('auditoria_lista',{p_senha:SENHA,p_tabela:t});if(r.erro){tLista.innerHTML='<p class="sub">'+r.erro+'</p>';return}CACHE[t]=r.linhas||[]}
