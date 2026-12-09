@@ -45,21 +45,31 @@ async function coletarCompras(LOJA, INI, FIM) {
   for (let i = 0; i < 240 && g.InCallback(); i++) await dorme(500)
   await dorme(1500)
 
-  // 2) pede o Excel: intercepta o formulário que o "Salvar em Excel" envia e faz o pedido por conta própria
-  let form = null
-  const original = HTMLFormElement.prototype.submit
-  HTMLFormElement.prototype.submit = function () { form = this }
-  try {
-    const item = [...document.querySelectorAll('a,li')].find((e) => e.textContent.trim() === 'Salvar em Excel')
-    if (!item) return 'ERRO: opção "Salvar em Excel" não encontrada'
-    ;(item.querySelector('a') || item).click()
-    for (let i = 0; i < 120 && !form; i++) await dorme(500)
-  } finally { HTMLFormElement.prototype.submit = original }
-  if (!form) return 'ERRO: o pedido do Excel não aconteceu'
-  const corpo = (form.enctype || '').toLowerCase().includes('multipart') ? new FormData(form) : new URLSearchParams(new FormData(form))
-  const resp = await fetch(form.action, { method: 'POST', body: corpo, credentials: 'include' })
-  if (!resp.ok) return 'ERRO: a TOTVS não devolveu o Excel (' + resp.status + ')'
-  const buf = await resp.arrayBuffer()
+  // espera a grade assentar: sem callback e com o conteúdo parado por ~3s
+  const assin = () => g.GetPageCount() + '|' + [...document.querySelectorAll('tr[class*="dxgvGroupRow"], tr[class*="dxgvDataRow"]')].slice(0, 3).map((r) => r.innerText.trim()).join('/')
+  for (let i = 0, ult = '', iguais = 0; i < 120 && iguais < 6; i++) { await dorme(500); const a = assin(); if (a === ult && !g.InCallback()) iguais++; else { iguais = 0; ult = a } }
+
+  // 2) pede o Excel: intercepta o formulário que o "Salvar em Excel" envia e faz o pedido por conta própria.
+  //    Se a TOTVS recusar (ex.: grade ainda atualizando), espera e tenta de novo (até 4 vezes).
+  let buf = null, ultimoStatus = 0
+  for (let tentativa = 1; tentativa <= 4 && !buf; tentativa++) {
+    let form = null
+    const original = HTMLFormElement.prototype.submit
+    HTMLFormElement.prototype.submit = function () { form = this }
+    try {
+      const item = [...document.querySelectorAll('a,li')].find((e) => e.textContent.trim() === 'Salvar em Excel')
+      if (!item) return 'ERRO: opção "Salvar em Excel" não encontrada'
+      ;(item.querySelector('a') || item).click()
+      for (let i = 0; i < 120 && !form; i++) await dorme(250)
+    } finally { HTMLFormElement.prototype.submit = original }
+    if (!form) { await dorme(3000); continue }
+    const corpo = (form.enctype || '').toLowerCase().includes('multipart') ? new FormData(form) : new URLSearchParams(new FormData(form))
+    const resp = await fetch(form.action, { method: 'POST', body: corpo, credentials: 'include' })
+    ultimoStatus = resp.status
+    if (resp.ok) buf = await resp.arrayBuffer()
+    else await dorme(4000 * tentativa)
+  }
+  if (!buf) return 'ERRO: a TOTVS não devolveu o Excel (' + ultimoStatus + ') depois de 4 tentativas'
 
   // 3) lê o Excel
   if (!window.XLSX) await new Promise((ok, erro) => { const s = document.createElement('script'); s.src = 'https://dash-chefweb.vercel.app/xlsx.full.min.js'; s.onload = ok; s.onerror = () => erro(new Error('leitor de Excel não carregou')); document.head.appendChild(s) })
