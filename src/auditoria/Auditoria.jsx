@@ -454,7 +454,7 @@ function Peixe({ D }) {
 
 const LISTAS = [
   { id: 'cancelamentos', nome: 'Cancelamentos' }, { id: 'reaberturas', nome: 'Reaberturas' }, { id: 'descontos', nome: 'Descontos' },
-  { id: 'contas_pagar', nome: 'Contas a pagar' }, { id: 'compras', nome: 'Compras (R016)' }, { id: 'consumo_prato', nome: 'Consumo de peixe por prato' },
+  { id: 'contas_pagar', nome: 'Contas a pagar' }, { id: 'compras', nome: 'Compras (R016)' },
 ]
 const fmtCel = (v) => {
   if (v == null) return ''
