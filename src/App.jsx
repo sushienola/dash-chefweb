@@ -15,6 +15,7 @@ import Fechamento from './paginas/Fechamento'
 import Estoque from './paginas/Estoque'
 import Produtos from './paginas/Produtos'
 const Importar = lazy(() => import('./paginas/Importar'))
+const Controle = lazy(() => import('./paginas/Controle'))
 
 const PAGINAS = [
   { id: 'visao', sec: 'Principal', nome: 'Visão geral', ico: '◎', C: Visao, t: 'Visão <em>geral</em>', sub: 'Faturamento, canais e pagamentos num lugar só' },
@@ -28,6 +29,7 @@ const PAGINAS = [
   { id: 'compras', sec: 'Custos', nome: 'Compras', ico: '↓', C: Compras, t: 'Compras', sub: 'Por fornecedor e por produto' },
   { id: 'fechamento', sec: 'Custos', nome: 'Resumo mensal', ico: '✓', C: Fechamento, semPeriodo: true, t: 'Resumo <em>mensal</em>', sub: '<em>dados TOTVS</em>' },
   { id: 'contas', sec: 'Custos', nome: 'Contas a pagar', ico: '$', C: ContasPagar, t: 'Contas a <em>pagar</em>', sub: 'Vencimentos, pagos e em aberto' },
+  { id: 'controle', sec: 'Custos', nome: 'Controle de estoque', ico: '⚖', C: Controle, semPeriodo: true, t: 'Controle de <em>estoque</em>', sub: 'Contagem por turno × o que saiu do estoque × o que as vendas consumiram' },
   { id: 'estoque', sec: 'Custos', nome: 'Contagem', ico: '▦', C: Estoque, semPeriodo: true, t: 'Contagem', sub: 'Contagens de estoque' },
   { id: 'produtos', oculta: true, sec: 'Cadastros', nome: 'Produtos e fichas', ico: '☰', C: Produtos, semPeriodo: true, t: 'Produtos e <em>fichas</em>', sub: 'Cardápio, cozinha e custo de cada prato' },
   { id: 'importar', sec: 'Cadastros', nome: 'Importar arquivos', ico: '⇪', C: Importar, semPeriodo: true, t: 'Importar <em>arquivos</em>', sub: 'Relatórios da TOTVS e planilhas de contagem' },
