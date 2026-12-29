@@ -144,7 +144,8 @@ function NotasIn({ loja, ini, fim }) {
           <Kpi titulo="Valor das notas" valor={R0(c.total)} />
           <Kpi titulo="Fornecedores" valor={N(c.forn.length)} />
         </div>
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar fornecedor ou número da nota…" style={{ padding: 8, width: 320, marginBottom: 12 }} />
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar fornecedor, número da nota ou produto…" style={{ padding: 8, width: 360, marginBottom: 12 }} />
+        <ItensNotas loja={loja} ini={ini} fim={fim} busca={busca} />
         <div className="grade2">
           <Card titulo="Notas" ico="▤">
             <Tabela ordemInicial={{ k: 'emissao', asc: false }} colunas={[
@@ -160,6 +161,46 @@ function NotasIn({ loja, ini, fim }) {
           </Card>
         </div>
       </>)}
+    </Estado>
+  )
+}
+
+// ── Itens das notas (XML) ──
+function ItensNotas({ loja, ini, fim, busca }) {
+  const st = useDados(() => rpcAll('f360_itens_lista', { p_loja: loja, p_ini: ini, p_fim: fim }), [loja, ini, fim])
+  const c = useMemo(() => {
+    if (!st.dados) return null
+    const b = busca.trim().toUpperCase()
+    const l = st.dados.map((r, i) => ({ ...r, chave: i, quantidade: Number(r.quantidade), v_unit: Number(r.v_unit), v_total: Number(r.v_total) }))
+      .filter((r) => !b || String(r.descricao).toUpperCase().includes(b) || String(r.fornecedor).toUpperCase().includes(b))
+    const prod = new Map()
+    l.forEach((r) => {
+      const k = r.descricao + '|' + r.unidade
+      const o = prod.get(k) || { chave: k, produto: r.descricao, un: r.unidade, qtd: 0, valor: 0, ultimo: null, ultData: '', forn: r.fornecedor }
+      o.qtd += r.quantidade; o.valor += r.v_total
+      if (r.emissao > o.ultData) { o.ultData = r.emissao; o.ultimo = r.v_unit; o.forn = r.fornecedor }
+      prod.set(k, o)
+    })
+    const p = [...prod.values()].map((o) => ({ ...o, medio: o.qtd ? o.valor / o.qtd : 0 })).sort((a, b) => b.valor - a.valor)
+    return { l, p }
+  }, [st.dados, busca])
+  return (
+    <Estado st={st}>
+      {c && (
+        <Card titulo={'Itens comprados (' + N(c.l.length) + ' linhas de nota)'} ico="▦">
+          {!st.dados.length && <p style={{ opacity: .7 }}>Os itens das notas estão sendo carregados do F360 (leva algumas horas na primeira vez).</p>}
+          <Tabela colunas={[
+            { k: 'produto', t: 'Produto' },
+            { k: 'un', t: 'Un.' },
+            { k: 'qtd', t: 'Qtd', num: true, f: (v) => N(Math.round(v * 100) / 100) },
+            { k: 'valor', t: 'Total', num: true, f: R0 },
+            { k: 'medio', t: 'Preço médio', num: true, f: R },
+            { k: 'ultimo', t: 'Último preço', num: true, f: R },
+            { k: 'ultData', t: 'Última compra', f: brCurto },
+            { k: 'forn', t: 'Fornecedor' },
+          ]} linhas={c.p} />
+        </Card>
+      )}
     </Estado>
   )
 }
