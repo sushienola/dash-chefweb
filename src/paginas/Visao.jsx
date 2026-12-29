@@ -3,6 +3,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, Cart
 import { rpcAll, R, R0, N, P, kR, br, brCurto, diaSemana, addDays, diffDays, soma, agrupar, COR_CANAL, COR_GRADE, COR_SETOR, FERIADOS, parseIso } from '../lib'
 import { useDados, Estado, Kpi, Card, Tabela, tooltipStyle, useCelular } from '../ui'
 import VisaoCelular from './VisaoCelular'
+import F360Comparativo from './F360'
 
 const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const curto = (v) => {
@@ -152,6 +153,8 @@ function VisaoComputador({ loja, ini, fim }) {
               ]} linhas={calc.formas.map((c) => ({ ...c, pct: c.valor / calc.totPag }))} />
             </Card>
           </div>
+
+          <F360Comparativo loja={loja} ini={ini} fim={fim} />
 
           <Card titulo="Itens mais vendidos" ico="❖">
             <Tabela colunas={[

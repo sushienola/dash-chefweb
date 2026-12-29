@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { sb, selectAll, rpcAll, N2, br, brCurto, diaSemana, addDays, iso } from '../lib'
 import { useDados, Estado, Card, Tabela, Kpi, Aviso, Abas } from '../ui'
 import SEED from './estoque_seed.json'
+import { PorSetor, calcularSetores, dataReal } from './PorSetor'
 
 // ─────────────────────────────────────────────────────────────
 // Controle de estoque por turno
@@ -31,7 +32,7 @@ async function garantirMapa() {
 
 export default function Controle({ loja }) {
   const [dia, setDia] = useState(() => addDays(hojeIso(), -1))
-  const [aba, setAba] = useState('alertas')
+  const [aba, setAba] = useState('setor')
   const [grupo, setGrupo] = useState('Proteína')
   const [versao, setVersao] = useState(0)
 
@@ -39,7 +40,7 @@ export default function Controle({ loja }) {
     await garantirMapa()
     const ini = addDays(dia, -1), fim = addDays(dia, 1)
     const entre = (q, col = 'data') => q.eq('loja', loja).gte(col, ini).lte(col, fim)
-    const [insumos, mapa, cont, mov, req, sync, vendas] = await Promise.all([
+    const [insumos, mapa, cont, mov, req, sync, vendas, ranking] = await Promise.all([
       selectAll('est_insumos', (q) => q.order('ordem')),
       selectAll('est_mapa'),
       selectAll('est_contagens', (q) => entre(q)),
@@ -47,11 +48,13 @@ export default function Controle({ loja }) {
       selectAll('est_requisicoes', (q) => entre(q)),
       selectAll('est_sync'),
       rpcAll('est_vendas_dia', { p_loja: loja, p_ini: dia, p_fim: dia }),
+      rpcAll('itens_ranking', { p_loja: loja, p_ini: dia, p_fim: dia }),
     ])
-    return { insumos, mapa, cont, mov, req, sync, vendas }
+    return { insumos, mapa, cont, mov, req, sync, vendas, ranking }
   }, [loja, dia, versao])
 
-  const calc = useMemo(() => (st.dados ? calcular(st.dados, dia) : null), [st.dados, dia])
+  const calc = useMemo(() => (st.dados ? calcular({ ...st.dados, cont: st.dados.cont.map((r) => ({ ...r, data: dataReal(r) })) }, dia) : null), [st.dados, dia])
+  const calcS = useMemo(() => (st.dados ? calcularSetores(st.dados, dia) : null), [st.dados, dia])
 
   return (
     <>
@@ -74,12 +77,14 @@ export default function Controle({ loja }) {
               <Kpi titulo="Pego no estoque" valor={calc.nMov + calc.nReq} sub={calc.nMov + ' saídas da planilha · ' + calc.nReq + ' itens de requisição'} />
             </div>
             <Abas ativa={aba} onChange={setAba} abas={[
+              { id: 'setor', nome: 'Conta por setor' },
               { id: 'alertas', nome: 'Alertas' },
               { id: 'conta', nome: 'Conta do dia' },
               { id: 'contagens', nome: 'Contagens' },
               { id: 'pego', nome: 'Pego no estoque' },
               { id: 'ajustes', nome: 'Ajustes' },
             ]} />
+            {aba === 'setor' && calcS && <PorSetor calc={calcS} dia={dia} />}
             {aba === 'alertas' && <Alertas calc={calc} irConta={() => setAba('conta')} />}
             {aba === 'conta' && <Conta calc={calc} grupo={grupo} setGrupo={setGrupo} />}
             {aba === 'contagens' && <Contagens calc={calc} />}
@@ -97,7 +102,7 @@ function Sincronia({ sync }) {
   const txt = (f, nome) => {
     const x = s[f]
     if (!x) return nome + ': ainda não recebido'
-    const min = Math.round((Date.now() - new Date(x.ultimo)) / 60000)
+    const min = Math.max(0, Math.round((Date.now() - new Date(x.ultimo)) / 60000))
     return nome + ': há ' + (min < 60 ? min + ' min' : Math.round(min / 60) + ' h')
   }
   return (
@@ -108,12 +113,40 @@ function Sincronia({ sync }) {
 }
 
 // ─────────────────────────── cálculo ───────────────────────────
-function calcular({ insumos, mapa, cont, mov, req, vendas }, dia) {
+// Mantém só o último envio de cada dia + setor + turno (o formulário às vezes é enviado duas vezes)
+function ultimoEnvio(cont) {
+  const grupos = {}
+  for (const r of cont) {
+    const k = r.data + '|' + setorBase(r.setor) + '|' + r.turno
+    const envio = (r.responsavel || '') + '|' + (r.hora || '')
+    const g = (grupos[k] ||= {})
+    const e = (g[envio] ||= { maxId: 0, rows: [] })
+    e.rows.push(r); e.maxId = Math.max(e.maxId, r.id)
+  }
+  const out = [], repetidos = []
+  for (const [k, g] of Object.entries(grupos)) {
+    const envios = Object.values(g).sort((a, b) => b.maxId - a.maxId)
+    out.push(...envios[0].rows)
+    if (envios.length > 1) repetidos.push({ chave: k, envios: envios.length })
+  }
+  return { cont: out, repetidos }
+}
+
+function calcular({ insumos, mapa, cont: contBruto, mov, req, vendas }, dia) {
+  const { cont, repetidos } = ultimoEnvio(contBruto)
+  const gramas = []
   const amanha = addDays(dia, 1)
   const ins = Object.fromEntries(insumos.map((i) => [i.insumo, i]))
   const mp = { contagem: {}, movimento: {}, requisicao: {}, venda: {} }
   for (const m of mapa) (mp[m.origem][m.chave] ||= []).push(m)
 
+  // Item em kg com número grande (≥ 30) foi digitado em gramas: divide por 1000
+  const qtdKg = (r, m) => {
+    const q = Number(r.qtd) || 0
+    const i = ins[m.insumo]
+    if (i && i.unidade === 'kg' && q >= 30) { gramas.push(r); return q / 1000 }
+    return q
+  }
   const linha = () => ({ ini: null, iniN: 0, fim: null, fimN: 0, fimFonte: '', saida: 0, req: 0, venda: 0, troca: null })
   const L = Object.fromEntries(insumos.map((i) => [i.insumo, linha()]))
   const somaCont = (rows, campo, campoN) => {
@@ -123,7 +156,7 @@ function calcular({ insumos, mapa, cont, mov, req, vendas }, dia) {
         const i = ins[m.insumo]; if (!i) continue
         if (i.grupo === 'Proteína' && !PRACA.includes(setorBase(r.setor))) continue
         const x = L[m.insumo]
-        x[campo] = (x[campo] || 0) + (Number(r.qtd) || 0) * m.fator
+        x[campo] = (x[campo] || 0) + qtdKg(r, m) * m.fator
         x[campoN] += 1
       }
     }
@@ -139,7 +172,7 @@ function calcular({ insumos, mapa, cont, mov, req, vendas }, dia) {
       for (const m of mp.contagem[setorBase(r.setor) + '|' + r.produto] || []) {
         const i = ins[m.insumo]; if (!i) continue
         if (i.grupo === 'Proteína' && !PRACA.includes(setorBase(r.setor))) continue
-        const t = tmp[m.insumo][chave]; t.fim = (t.fim || 0) + (Number(r.qtd) || 0) * m.fator; t.fimN += 1
+        const t = tmp[m.insumo][chave]; t.fim = (t.fim || 0) + qtdKg(r, m) * m.fator; t.fimN += 1
       }
     }
   }
@@ -198,7 +231,8 @@ function calcular({ insumos, mapa, cont, mov, req, vendas }, dia) {
       const cad = SEED.cadastro.filter((c) => c.setor === setor)
       const feitos = new Set(rows.map((r) => r.produto))
       const faltam = rows.length ? cad.filter((c) => !feitos.has(c.produto)) : []
-      porSetorTurno.push({ chave: setor + turno, setor, turno, contados: rows.length, quem, hora, faltam: faltam.length, total: cad.length })
+      const rep = repetidos.some((x) => x.chave === dia + '|' + setor + '|' + turno)
+      porSetorTurno.push({ chave: setor + turno, setor, turno, contados: rows.length, quem: quem + (rep ? ' (enviado mais de uma vez: vale o último)' : ''), hora, faltam: faltam.length, total: cad.length })
       if (!rows.length) faltas.push({ chave: setor + turno, setor, turno })
       for (const c of faltam) naoContados.push({ chave: setor + turno + c.produto, setor, turno, grupo: c.grupo, produto: c.produto, unidade: c.unidade })
     }
@@ -212,6 +246,8 @@ function calcular({ insumos, mapa, cont, mov, req, vendas }, dia) {
   ]
   return {
     linhas, alertas, faltas, porSetorTurno, naoContados, movLinhas, semMapaMov: [...semMapaMov],
+    repetidos: repetidos.filter((x) => x.chave.startsWith(dia)),
+    gramas: [...new Map(gramas.filter((r) => r.data === dia).map((r) => [r.id, r])).values()],
     contDia: doDia.map((r) => ({ ...r, chave: r.id })), nMov: movDia.length, nReq: reqDia.length, dia,
   }
 }
@@ -237,6 +273,13 @@ function Alertas({ calc, irConta }) {
           <Tabela colunas={colConta.filter((c) => !['grupo'].includes(c.k))} linhas={calc.alertas} />
         ) : <p className="muted">Nenhuma diferença acima do limite neste dia (ou faltou contagem para fechar a conta).</p>}
       </Card>
+      {!!calc.gramas.length && (
+        <Card titulo="Quantidades digitadas em gramas" extra={<span className="muted pequeno">item em kg com número ≥ 30: a conta divide por 1.000</span>}>
+          <Tabela colunas={[{ k: 'setor', t: 'Setor' }, { k: 'turno', t: 'Turno' }, { k: 'produto', t: 'Item' }, { k: 'unidade', t: 'Un' },
+            { k: 'qtd', t: 'Digitado', num: true, f: N2 }, { k: 'kg', t: 'Considerado (kg)', num: true, f: N2 }]}
+            linhas={calc.gramas.map((r) => ({ ...r, chave: r.id, kg: Number(r.qtd) / 1000 }))} />
+        </Card>
+      )}
       {!!calc.naoContados.length && (
         <Card titulo="Itens não contados" extra={<span className="muted pequeno">contagem feita, mas o item ficou em branco</span>}>
           <Tabela colunas={[{ k: 'setor', t: 'Setor' }, { k: 'turno', t: 'Turno' }, { k: 'grupo', t: 'Grupo' }, { k: 'produto', t: 'Item' }, { k: 'unidade', t: 'Un' }]}
