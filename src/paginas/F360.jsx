@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { rpcAll, R0, N, P, br, brCurto, diaSemana, soma } from '../lib'
 import { useDados, Card, Tabela, Aviso } from '../ui'
-import { Protegido } from './Acesso'
+import { Protegido, tokenAcesso } from './Acesso'
 
 // Compara a venda da TOTVS com o que o F360 registrou (cartões, PIX, iFood, dinheiro)
 export default function F360Comparativo(props) {
@@ -11,7 +11,7 @@ export default function F360Comparativo(props) {
 function F360In({ loja, ini, fim }) {
   const st = useDados(async () => {
     const a = { p_loja: loja, p_ini: ini, p_fim: fim }
-    const [f, t, cx] = await Promise.all([rpcAll('f360_vendas_dia', a), rpcAll('resumo_dia', a), rpcAll('f360_comparar_dia', a)])
+    const [f, t, cx] = await Promise.all([rpcAll('f360_vendas_dia', a), rpcAll('resumo_dia', a), rpcAll('f360_comparar_dia', { ...a, p_token: tokenAcesso() })])
     return { f, t, cx }
   }, [loja, ini, fim])
 

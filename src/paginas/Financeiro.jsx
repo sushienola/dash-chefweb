@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 import { rpcAll, iso, R0, R, N, P, br, brCurto, diaSemana, kR, soma, COR_GRADE } from '../lib'
 import { useDados, Estado, Card, Tabela, Kpi, tooltipStyle } from '../ui'
-import { Protegido, Sair } from './Acesso'
+import { Protegido, Sair, tokenAcesso } from './Acesso'
 
 const hoje = () => iso(new Date())
 
 // ── Quanto vamos receber em cada dia (F360) ──
 function RecebimentosIn({ loja, ini, fim }) {
-  const st = useDados(() => rpcAll('f360_receber', { p_loja: loja, p_ini: ini, p_fim: fim }), [loja, ini, fim])
+  const st = useDados(() => rpcAll('f360_receber', { p_loja: loja, p_ini: ini, p_fim: fim, p_token: tokenAcesso() }), [loja, ini, fim])
   const c = useMemo(() => {
     if (!st.dados) return null
     const h = hoje()
@@ -83,7 +83,7 @@ function RecebimentosIn({ loja, ini, fim }) {
 // ── Contas a pagar (F360) ──
 function PagarIn({ loja, ini, fim }) {
   const [busca, setBusca] = useState('')
-  const st = useDados(() => rpcAll('f360_pagar', { p_loja: loja, p_ini: ini, p_fim: fim }), [loja, ini, fim])
+  const st = useDados(() => rpcAll('f360_pagar', { p_loja: loja, p_ini: ini, p_fim: fim, p_token: tokenAcesso() }), [loja, ini, fim])
   const c = useMemo(() => {
     if (!st.dados) return null
     const h = hoje(), b = busca.trim().toUpperCase()
@@ -128,7 +128,7 @@ function PagarIn({ loja, ini, fim }) {
 // ── Notas fiscais recebidas (F360) ──
 function NotasIn({ loja, ini, fim }) {
   const [busca, setBusca] = useState('')
-  const st = useDados(() => rpcAll('f360_notas_lista', { p_loja: loja, p_ini: ini, p_fim: fim }), [loja, ini, fim])
+  const st = useDados(() => rpcAll('f360_notas_lista', { p_loja: loja, p_ini: ini, p_fim: fim, p_token: tokenAcesso() }), [loja, ini, fim])
   const c = useMemo(() => {
     if (!st.dados) return null
     const b = busca.trim().toUpperCase()
