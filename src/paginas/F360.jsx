@@ -1,24 +1,27 @@
 import { useMemo } from 'react'
 import { rpcAll, R0, N, P, br, brCurto, diaSemana, soma } from '../lib'
 import { useDados, Card, Tabela, Aviso } from '../ui'
+import { Protegido } from './Acesso'
 
 // Compara a venda da TOTVS com o que o F360 registrou (cartões, PIX, iFood, dinheiro)
-export default function F360Comparativo({ loja, ini, fim }) {
+export default function F360Comparativo(props) {
+  return <Protegido><F360In {...props} /></Protegido>
+}
+
+function F360In({ loja, ini, fim }) {
   const st = useDados(async () => {
     const a = { p_loja: loja, p_ini: ini, p_fim: fim }
-    const [f, t] = await Promise.all([rpcAll('f360_vendas_dia', a), rpcAll('resumo_dia', a)])
-    return { f, t }
+    const [f, t, cx] = await Promise.all([rpcAll('f360_vendas_dia', a), rpcAll('resumo_dia', a), rpcAll('f360_comparar_dia', a)])
+    return { f, t, cx }
   }, [loja, ini, fim])
 
   const c = useMemo(() => {
     if (!st.dados) return null
-    const { f, t } = st.dados
-    const dias = [...new Set([...f.map((r) => r.dia), ...t.map((r) => r.dia)])].sort()
-    const porDia = dias.map((d) => {
-      const totvs = soma(t.filter((r) => r.dia === d), 'valor_total')
-      const fd = f.filter((r) => r.dia === d)
-      const f360 = soma(fd, 'bruto')
-      return { chave: d, totvs, f360, dif: f360 - totvs, pct: totvs ? (f360 - totvs) / totvs : null, liquido: soma(fd, 'liquido') }
+    const { f, cx } = st.dados
+    const porDia = cx.filter((r) => Number(r.totvs) || Number(r.f360)).map((r) => {
+      const totvs = Number(r.totvs), f360 = Number(r.f360)
+      return { chave: r.dia, totvs, f360, dif: f360 - totvs, pct: totvs ? (f360 - totvs) / totvs : null, maq: Number(r.f360_data_maquina),
+        liquido: soma(f.filter((x) => x.dia === r.dia), 'liquido') }
     })
     const mp = new Map()
     f.forEach((r) => {
@@ -46,16 +49,16 @@ export default function F360Comparativo({ loja, ini, fim }) {
       <Card titulo="TOTVS × F360 por dia" ico="⇄" extra={<span className="tag">{br(ini)} – {br(fim)}</span>}>
         <p className="muted" style={{ margin: '0 0 10px' }}>
           TOTVS {R0(c.tot.totvs)} · F360 {R0(c.tot.f360)} ({P(c.tot.totvs ? (c.tot.f360 - c.tot.totvs) / c.tot.totvs : null)}) · líquido que cai na conta {R0(c.tot.liquido)}.
-          Verde = bate (até 3%), amarelo = até 10%, vermelho = mais que 10%.
+          Cartões que passaram depois da meia-noite contam no dia do caixa (como na TOTVS). Verde = bate (até 3%), amarelo = até 10%, vermelho = mais que 10%.
         </p>
         <Tabela ordemInicial={{ k: 'chave', asc: false }} colunas={[
           { k: 'chave', t: 'Dia', f: (v) => brCurto(v) + ' ' + diaSemana(v) },
           { k: 'totvs', t: 'Venda TOTVS', num: true, f: R0 },
-          { k: 'f360', t: 'F360 (bruto)', num: true, f: R0 },
+          { k: 'f360', t: 'F360 no dia do caixa', num: true, f: R0 },
           { k: 'dif', t: 'Diferença', num: true, f: corDif },
           { k: 'pct', t: '%', num: true, f: P },
-          { k: 'liquido', t: 'Líquido', num: true, f: R0 },
-        ]} linhas={c.porDia} rodape={{ chave: 'Total', totvs: R0(c.tot.totvs), f360: R0(c.tot.f360), dif: R0(c.tot.f360 - c.tot.totvs), liquido: R0(c.tot.liquido) }} />
+          { k: 'maq', t: 'F360 pela data da maquininha', num: true, f: R0 },
+        ]} linhas={c.porDia} rodape={{ chave: 'Total', totvs: R0(c.tot.totvs), f360: R0(c.tot.f360), dif: R0(c.tot.f360 - c.tot.totvs), maq: R0(soma(c.porDia, 'maq')) }} />
       </Card>
       <Card titulo="F360 por meio de pagamento" ico="▭">
         <Tabela colunas={[

@@ -10,10 +10,10 @@ import Cardapio from './paginas/Cardapio'
 import Equipe from './paginas/Equipe'
 import Cmv from './paginas/Cmv'
 import Compras from './paginas/Compras'
-import ContasPagar from './paginas/ContasPagar'
 import Fechamento from './paginas/Fechamento'
 import Estoque from './paginas/Estoque'
 import Produtos from './paginas/Produtos'
+import { Recebimentos, PagarF360, Notas } from './paginas/Financeiro'
 const Importar = lazy(() => import('./paginas/Importar'))
 const Controle = lazy(() => import('./paginas/Controle'))
 
@@ -28,7 +28,9 @@ const PAGINAS = [
   { id: 'cmv', sec: 'Custos', nome: 'CMV e insumos', ico: '%', C: Cmv, t: 'CMV e <em>insumos</em>', sub: 'Quanto custou o que foi vendido' },
   { id: 'compras', sec: 'Custos', nome: 'Compras', ico: '↓', C: Compras, t: 'Compras', sub: 'Por fornecedor e por produto' },
   { id: 'fechamento', sec: 'Custos', nome: 'Resumo mensal', ico: '✓', C: Fechamento, semPeriodo: true, t: 'Resumo <em>mensal</em>', sub: '<em>dados TOTVS</em>' },
-  { id: 'contas', sec: 'Custos', nome: 'Contas a pagar', ico: '$', C: ContasPagar, t: 'Contas a <em>pagar</em>', sub: 'Vencimentos, pagos e em aberto' },
+  { id: 'receber', sec: 'Financeiro', nome: 'Recebimentos', ico: '⇣', C: Recebimentos, t: 'Quanto vamos <em>receber</em>', sub: 'Cartões, apps e PIX pela data em que o dinheiro cai (F360)' },
+  { id: 'contas', sec: 'Financeiro', nome: 'Contas a pagar', ico: '$', C: PagarF360, t: 'Contas a <em>pagar</em>', sub: 'Vencimentos, pagos e em aberto (F360)' },
+  { id: 'notas', sec: 'Financeiro', nome: 'Notas fiscais', ico: '▤', C: Notas, t: 'Notas <em>fiscais</em>', sub: 'Notas de fornecedores recebidas (F360)' },
   { id: 'controle', sec: 'Custos', nome: 'Controle de estoque', ico: '⚖', C: Controle, semPeriodo: true, t: 'Controle de <em>estoque</em>', sub: 'Contagem por turno × o que saiu do estoque × o que as vendas consumiram' },
   { id: 'estoque', sec: 'Custos', nome: 'Contagem', ico: '▦', C: Estoque, semPeriodo: true, t: 'Contagem', sub: 'Contagens de estoque' },
   { id: 'produtos', oculta: true, sec: 'Cadastros', nome: 'Produtos e fichas', ico: '☰', C: Produtos, semPeriodo: true, t: 'Produtos e <em>fichas</em>', sub: 'Cardápio, cozinha e custo de cada prato' },
@@ -83,7 +85,7 @@ function Painel() {
       <aside className={'lateral ' + (menuAberto ? 'aberto' : '')}>
         <div className="marca"><img className="logo" src="/favicon.svg" alt="" />Dash ChefWeb</div>
         <nav>
-          {['Principal', 'Custos', 'Cadastros'].map((sec) => (
+          {['Principal', 'Financeiro', 'Custos', 'Cadastros'].map((sec) => (
             <div key={sec} style={{ display: 'contents' }}>
               <div className="nav-sec">{sec}</div>
               {PAGINAS.filter((p) => p.sec === sec && !p.oculta && (p.id !== 'contas' || temContas)).map((p) => (
