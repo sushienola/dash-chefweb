@@ -32,9 +32,7 @@ export default function Vendas({ loja, ini, fim }) {
     })
     const dias = [...m.values()].map((o) => ({ ...o, ticket: o.vendas ? o.fat / o.vendas : 0, sem: diaSemana(o.dia) }))
     const sem = SEMANA.map((s) => {
-      const todos = dias.filter((d) => d.sem === s)
-      const semFer = todos.filter((d) => !FERIADOS[d.dia])
-      const ds = semFer.length ? semFer : todos
+      const ds = dias.filter((d) => d.sem === s)
       const k = ds.length || 1
       return { dia: s, 'Almoço': soma(ds, 'almoco') / k, Jantar: soma(ds, 'jantar') / k, n: ds.length }
     })
