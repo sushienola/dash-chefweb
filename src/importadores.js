@@ -437,8 +437,8 @@ async function importarR066(wb, det, arquivo, progresso, log) {
   log('Dias novos: ' + [...new Set(VV.map((v) => v.loja + '|' + v.dia))].join(', '))
   if (parciais.size) log('Dias que estavam pela metade (completei só o que faltava): ' + [...parciais].join(', '))
   if (pulados.size) log('Dias que já estavam completos (não mexi): ' + [...pulados].join(', '))
-  await enviar('adm_vendas', VV, { upsert: true, onConflict: 'chave_venda', progresso, rotulo: 'Vendas (por hora)' })
-  await enviar('adm_itens', I, { upsert: true, onConflict: 'chave_item', progresso, rotulo: 'Itens (por hora)' })
+  await enviar('adm_vendas', VV, { upsert: true, onConflict: 'chave_venda', ignorar: true, progresso, rotulo: 'Vendas (por hora)' })
+  await enviar('adm_itens', I, { upsert: true, onConflict: 'chave_item', ignorar: true, progresso, rotulo: 'Itens (por hora)' })
   for (const l of lojas) await registrar('r066', arquivo, l, I.filter((x) => x.loja === l).length, 'vendas por hora')
   return `${new Set(VV.map((v) => v.loja + '|' + v.dia)).size} dia(s) preenchido(s) com o R066 (${I.length} linhas de produto por hora). Serviço do salão estimado pela média real.` + (parciais.size ? ` ${parciais.size} dia(s) estavam pela metade e foram completados.` : '') + (pulados.size ? ` ${pulados.size} dia(s) já estavam completos.` : '')
 }
