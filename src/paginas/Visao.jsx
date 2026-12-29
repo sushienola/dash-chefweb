@@ -4,6 +4,7 @@ import { rpcAll, R, R0, N, P, kR, br, brCurto, diaSemana, addDays, diffDays, som
 import { useDados, Estado, Kpi, Card, Tabela, tooltipStyle, useCelular } from '../ui'
 import VisaoCelular from './VisaoCelular'
 import F360Comparativo from './F360'
+import Conciliacao from './Conciliacao'
 
 const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const curto = (v) => {
@@ -153,6 +154,8 @@ function VisaoComputador({ loja, ini, fim }) {
               ]} linhas={calc.formas.map((c) => ({ ...c, pct: c.valor / calc.totPag }))} />
             </Card>
           </div>
+
+          <Conciliacao loja={loja} ini={ini} fim={fim} />
 
           <F360Comparativo loja={loja} ini={ini} fim={fim} />
 
