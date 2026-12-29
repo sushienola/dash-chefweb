@@ -138,6 +138,13 @@ export function detectar(wb) {
     const de = contagens.map((c) => c.de).filter(Boolean).sort()[0]
     return { tipo: 'contagem', nome: 'Contagem / fechamento de estoque', contagens, referencia: de ? de.slice(0, 7) : '' }
   }
+  for (const sn of nomes) {
+    const rows = linhasDe(wb.Sheets[sn])
+    const h = achaCabecalho(rows, ['Loja', 'Codigo', 'Produto', 'Data', 'Total'])
+    if (h && rows[h.linha].some((c) => c === 0 || c === '0') && rows[h.linha].some((c) => c === 23 || c === '23'))
+      return { tipo: 'r066', nome: 'R066 — Vendas por hora (valor)', aba: sn,
+        de: data(textoTopo(rows, 'Data Inicial')), ate: data(textoTopo(rows, 'Data Final')) }
+  }
   return { tipo: null, nome: 'Formato não reconhecido' }
 }
 
@@ -148,6 +155,7 @@ export async function importar(wb, det, { loja, referencia, arquivo, progresso, 
   if (det.tipo === 'r025') return importarR025(wb, det, loja, arquivo, progresso, log)
   if (det.tipo === 'r016') return importarR016(wb, det, loja, arquivo, progresso, log)
   if (det.tipo === 'contagem') return importarContagem(wb, det, loja, referencia, arquivo, progresso, log)
+  if (det.tipo === 'r066') return importarR066(wb, det, arquivo, progresso, log)
   throw new Error('Formato não reconhecido')
 }
 
@@ -352,4 +360,72 @@ async function importarContagem(wb, det, lojaPadrao, referencia, arquivo, progre
     msgs.push(`${c.aba}: ${L.length} itens`)
   }
   return `Contagem ${referencia} importada (${msgs.join('; ')}). Uma contagem anterior com a mesma referência foi substituída.`
+}
+
+
+// R066 — Vendas por hora em VALOR: preenche dias que a TOTVS não mandou (só faturamento por produto e hora;
+// sem quantidade, sem formas de pagamento). Só entra em dia que ainda não tem venda no banco.
+async function importarR066(wb, det, arquivo, progresso, log) {
+  const rows = linhasDe(wb.Sheets[det.aba])
+  const h = achaCabecalho(rows, ['Loja', 'Codigo', 'Produto', 'Data', 'Total'])
+  const cab = rows[h.linha]
+  const colHora = {}
+  cab.forEach((c, j) => { if (c !== null && c !== '' && /^\d{1,2}$/.test(String(c))) colHora[Number(c)] = j })
+  const dados = rows.slice(h.linha + 1).filter((r) => /^\d+$/.test(limpo(r[h.idx.Loja])) && r[h.idx.Data] != null)
+  const lojas = [...new Set(dados.map((r) => Number(limpo(r[h.idx.Loja]))))]
+  // canal de cada produto pelo cadastro
+  const canalProd = {}
+  for (const l of lojas) {
+    const prods = await selectAll('adm_produtos', (q) => q.eq('loja', l))
+    prods.forEach((p) => { canalProd[l + '|' + p.codigo] = p.canal })
+  }
+  const canalDo = (l, cod, prod) => {
+    const c = canalProd[l + '|' + cod]
+    if (c) { const k = canalDe(c) || (String(c).toUpperCase().includes('DELIVERY') ? 'iFood' : null); if (k) return k }
+    const p = String(prod).toUpperCase()
+    if (p.startsWith('IF.') || p.startsWith('IF ')) return 'iFood'
+    return 'Loja'
+  }
+  // dias que já têm venda no banco não são mexidos
+  const dias = [...new Set(dados.map((r) => data(r[h.idx.Data])))].sort()
+  const ocupado = new Set(), parcial = []
+  for (const l of lojas) {
+    const ex = await selectAll('adm_vendas', (q) => q.eq('loja', l).gte('dia', dias[0]).lte('dia', dias[dias.length - 1]))
+    const tot = {}
+    ;(ex || []).filter((v) => v.fonte !== 'R066 POR HORA').forEach((v) => { tot[v.dia] = (tot[v.dia] || 0) + Number(v.valor_total) })
+    Object.keys(tot).forEach((d) => { ocupado.add(l + '|' + d); parcial.push(l + '|' + d + '|' + Math.round(tot[d])) })
+  }
+  // taxa de serviço média do salão nas vendas reais (para estimar o total com serviço)
+  const taxa = {}
+  for (const l of lojas) {
+    const vv = await selectAll('adm_vendas', (q) => q.eq('loja', l).eq('canal', 'Loja').gte('dia', '2026-12-01').lte('dia', '2026-12-28'))
+    const it = (vv || []).reduce((s, v) => s + Number(v.valor_itens || 0), 0), sv = (vv || []).reduce((s, v) => s + Number(v.valor_servico || 0), 0)
+    taxa[l] = it ? sv / it : 0.1
+  }
+  const I = [], V = {}, pulados = new Set()
+  dados.forEach((r) => {
+    const l = Number(limpo(r[h.idx.Loja])), dia = data(r[h.idx.Data]), cod = int(r[h.idx.Codigo]), prod = txt(r[h.idx.Produto])
+    if (ocupado.has(l + '|' + dia)) { pulados.add(l + '|' + dia); return }
+    const canal = canalDo(l, cod, prod)
+    const cv = 'R066|' + l + '|' + dia + '|' + canal
+    for (const hr in colHora) {
+      const v = n(r[colHora[hr]])
+      if (!v) continue
+      I.push({ chave_item: 'R066|' + l + '|' + dia + '|' + cod + '|' + hr, chave_venda: cv, loja: l, dia, canal, status_venda: 2,
+        codigo_produto: cod, produto: prod, quantidade: null, valor_unitario: null, desconto: 0, acrescimo: 0, valor_total: v,
+        hora: String(hr).padStart(2, '0') + ':00:00', garcom: null })
+      const o = V[cv] || (V[cv] = { chave_venda: cv, loja: l, dia, canal, status_venda: 2, status: 'Concluída', valor_itens: 0, valor_servico: 0, valor_total: 0, descontos: 0, valor_troco: 0, fonte: 'R066 POR HORA' })
+      o.valor_itens += v
+    }
+  })
+  const VV = Object.values(V).map((o) => {
+    const sv = o.canal === 'Loja' ? Math.round(o.valor_itens * taxa[o.loja] * 100) / 100 : 0
+    return { ...o, valor_itens: Math.round(o.valor_itens * 100) / 100, valor_servico: sv, valor_total: Math.round((o.valor_itens + sv) * 100) / 100 }
+  })
+  log('Dias novos: ' + [...new Set(VV.map((v) => v.loja + '|' + v.dia))].join(', '))
+  if (pulados.size) log('Dias que já tinham venda (não mexi): ' + parcial.filter((p) => pulados.has(p.split('|').slice(0, 2).join('|'))).join(', '))
+  await enviar('adm_vendas', VV, { upsert: true, onConflict: 'chave_venda', progresso, rotulo: 'Vendas (por hora)' })
+  await enviar('adm_itens', I, { upsert: true, onConflict: 'chave_item', progresso, rotulo: 'Itens (por hora)' })
+  for (const l of lojas) await registrar('r066', arquivo, l, I.filter((x) => x.loja === l).length, 'vendas por hora')
+  return `${new Set(VV.map((v) => v.loja + '|' + v.dia)).size} dia(s) preenchido(s) com o R066 (${I.length} linhas de produto por hora). Serviço do salão estimado pela média real.` + (pulados.size ? ` Pulei ${pulados.size} dia(s) que já tinham venda.` : '')
 }
