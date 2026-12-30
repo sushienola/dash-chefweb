@@ -3,6 +3,7 @@ import { sb, presets, br } from './lib'
 import { useCelular } from './ui'
 import Visao from './paginas/Visao'
 import Vendas from './paginas/Vendas'
+import Delivery from './paginas/Delivery'
 import Pagamentos from './paginas/Pagamentos'
 import Itens from './paginas/Itens'
 import Pratos from './paginas/Pratos'
@@ -20,6 +21,7 @@ const Controle = lazy(() => import('./paginas/Controle'))
 const PAGINAS = [
   { id: 'visao', sec: 'Principal', nome: 'Visão geral', ico: '◎', C: Visao, t: 'Visão <em>geral</em>', sub: 'Faturamento, canais e pagamentos num lugar só' },
   { id: 'vendas', sec: 'Principal', nome: 'Vendas', ico: '▤', C: Vendas, t: 'Vendas <em>dia a dia</em>', sub: 'Cada dia de operação, do salão ao delivery' },
+  { id: 'delivery', sec: 'Principal', nome: 'Delivery', ico: '⛟', C: Delivery, semPeriodo: true, t: '<em>Delivery</em>', sub: 'iFood, site e outros apps: o ano mês a mês' },
   { id: 'cardapio', sec: 'Principal', nome: 'Monitor do cardápio', ico: '✦', C: Cardapio, t: 'Monitor do <em>cardápio</em>', sub: 'O que mais sai, o que está parado e como cada seção se comporta' },
   { id: 'pagamentos', sec: 'Principal', nome: 'Cartões e pagamentos', ico: '▭', C: Pagamentos, t: 'Cartões e <em>pagamentos</em>', sub: 'Formas, bandeiras e maquininhas' },
   { id: 'itens', sec: 'Principal', nome: 'Itens vendidos', ico: '❖', C: Itens, t: 'Itens <em>vendidos</em>', sub: 'Ranking, cozinha e horários de pedido' },
